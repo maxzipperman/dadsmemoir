@@ -1,26 +1,209 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Warm navy/cream color palette */
+  --navy-900: #1a2744;
+  --navy-800: #243352;
+  --navy-700: #2e4060;
+  --navy-600: #3d5278;
+  --cream-50: #fefdfb;
+  --cream-100: #fdfbf7;
+  --cream-200: #f9f5ed;
+  --cream-300: #f2ebe0;
+  --cream-400: #e8dfd0;
+  --accent-gold: #c9a227;
+  --accent-gold-light: #d4b548;
+  --error-red: #dc2626;
+  --success-green: #16a34a;
+
+  --background: var(--cream-100);
+  --foreground: var(--navy-900);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-navy-900: var(--navy-900);
+  --color-navy-800: var(--navy-800);
+  --color-navy-700: var(--navy-700);
+  --color-navy-600: var(--navy-600);
+  --color-cream-50: var(--cream-50);
+  --color-cream-100: var(--cream-100);
+  --color-cream-200: var(--cream-200);
+  --color-cream-300: var(--cream-300);
+  --color-cream-400: var(--cream-400);
+  --color-gold: var(--accent-gold);
+  --color-gold-light: var(--accent-gold-light);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+/* Large, readable input styles */
+input, textarea {
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+/* Focus styles for accessibility */
+*:focus-visible {
+  outline: 3px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+/* Button base styles */
+.btn {
+  padding: 12px 24px;
+  font-size: 18px;
+  font-weight: 500;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-primary {
+  background-color: var(--navy-800);
+  color: var(--cream-50);
+  border: none;
+}
+
+.btn-primary:hover {
+  background-color: var(--navy-700);
+}
+
+.btn-secondary {
+  background-color: var(--cream-200);
+  color: var(--navy-900);
+  border: 2px solid var(--navy-800);
+}
+
+.btn-secondary:hover {
+  background-color: var(--cream-300);
+}
+
+.btn-ghost {
+  background-color: transparent;
+  color: var(--navy-800);
+  border: none;
+}
+
+.btn-ghost:hover {
+  background-color: var(--cream-200);
+}
+
+/* Card styles */
+.card {
+  background-color: var(--cream-50);
+  border: 1px solid var(--cream-300);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(26, 39, 68, 0.08);
+}
+
+/* Writing area */
+.writing-area {
+  min-height: 400px;
+  padding: 24px;
+  font-size: 20px;
+  line-height: 1.8;
+  background-color: var(--cream-50);
+  border: 2px solid var(--cream-300);
+  border-radius: 12px;
+  resize: vertical;
+}
+
+.writing-area:focus {
+  border-color: var(--navy-600);
+  outline: none;
+}
+
+/* Prompt card */
+.prompt-card {
+  background: linear-gradient(135deg, var(--navy-800) 0%, var(--navy-700) 100%);
+  color: var(--cream-50);
+  padding: 24px;
+  border-radius: 12px;
+  font-size: 22px;
+  line-height: 1.6;
+}
+
+/* Category pill */
+.category-pill {
+  display: inline-block;
+  padding: 6px 16px;
+  background-color: var(--cream-200);
+  color: var(--navy-800);
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Tag */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  background-color: var(--accent-gold);
+  color: var(--navy-900);
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Status indicator */
+.status-saved {
+  color: var(--success-green);
+}
+
+.status-saving {
+  color: var(--navy-600);
+}
+
+.status-error {
+  color: var(--error-red);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--cream-200);
+  border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--navy-600);
+  border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--navy-700);
+}
+
+/* Loading spinner */
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
