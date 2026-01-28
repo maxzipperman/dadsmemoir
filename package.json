@@ -12,6 +12,7 @@
     "@anthropic-ai/sdk": "^0.71.2",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.91.1",
+    "@vercel/analytics": "^1.6.1",
     "docx": "^9.5.1",
     "file-saver": "^2.0.5",
     "next": "16.1.4",
