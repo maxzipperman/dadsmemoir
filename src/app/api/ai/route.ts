@@ -1,9 +1,7 @@
-import Anthropic from '@anthropic-ai/sdk'
 import { NextResponse } from 'next/server'
 
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
-})
+const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434'
+const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'llama3.2:3b'
 
 export async function POST(request: Request) {
   try {
@@ -53,23 +51,43 @@ Return only the polished text, nothing else.`
         return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
     }
 
-    const message = await anthropic.messages.create({
-      model: 'claude-sonnet-4-20250514',
-      max_tokens: 1024,
-      system: systemPrompt,
-      messages: [
-        {
-          role: 'user',
-          content: prompt,
-        },
-      ],
+    const response = await fetch(`${OLLAMA_URL}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: OLLAMA_MODEL,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: prompt },
+        ],
+        stream: false,
+      }),
     })
 
-    const result = message.content[0].type === 'text' ? message.content[0].text : ''
+    if (!response.ok) {
+      const errorText = await response.text()
+      console.error('Ollama error:', errorText)
+      return NextResponse.json(
+        { error: 'AI service unavailable. Make sure Ollama is running.' },
+        { status: 503 }
+      )
+    }
+
+    const data = await response.json()
+    const result = data.message?.content || ''
 
     return NextResponse.json({ result })
   } catch (error) {
     console.error('AI API error:', error)
+
+    // Check if it's a connection error (Ollama not running)
+    if (error instanceof Error && error.message.includes('fetch')) {
+      return NextResponse.json(
+        { error: 'Cannot connect to Ollama. Make sure it is running (ollama serve).' },
+        { status: 503 }
+      )
+    }
+
     return NextResponse.json(
       { error: 'Failed to process AI request' },
       { status: 500 }

@@ -55,6 +55,7 @@ export default function EntryEditor({
   const [availableTags, setAvailableTags] = useState<Tag[]>([])
   const [showTagDropdown, setShowTagDropdown] = useState(false)
   const [aiLoading, setAiLoading] = useState<string | null>(null)
+  const [aiError, setAiError] = useState<string | null>(null)
   const [isSpeaking, setIsSpeaking] = useState(false)
 
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -208,6 +209,7 @@ export default function EntryEditor({
     if (!content.trim()) return
 
     setAiLoading(action)
+    setAiError(null)
 
     try {
       const response = await fetch('/api/ai', {
@@ -217,6 +219,12 @@ export default function EntryEditor({
       })
 
       const data = await response.json()
+
+      if (!response.ok || data.error) {
+        setAiError(data.error || 'Something went wrong with the AI request.')
+        setAiLoading(null)
+        return
+      }
 
       if (action === 'summarize') {
         setSummary(data.result)
@@ -233,6 +241,7 @@ export default function EntryEditor({
       }
     } catch (error) {
       console.error('AI action error:', error)
+      setAiError('Cannot connect to AI service. Make sure Ollama is running.')
     }
 
     setAiLoading(null)
@@ -410,6 +419,20 @@ export default function EntryEditor({
           {aiLoading === 'polish' ? 'Polishing...' : 'Polish But Keep My Voice'}
         </button>
       </div>
+
+      {/* AI Error Display */}
+      {aiError && (
+        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-800">
+          <p className="font-medium">AI Feature Unavailable</p>
+          <p className="text-sm mt-1">{aiError}</p>
+          <button
+            onClick={() => setAiError(null)}
+            className="text-sm underline mt-2"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Summary Display */}
       {summary && (

@@ -26,23 +26,28 @@ In your Supabase Dashboard:
    - `http://localhost:3000/auth/callback` (for local dev)
    - `https://your-app.vercel.app/auth/callback` (for production)
 
-## 3. Environment Variables
+## 3. Ollama Setup (Local AI - Free)
 
-### Local Development
-The `.env.local` file is already configured with your Supabase credentials.
+The app uses Ollama for AI features (summarize, polish, simplify prompts). It runs locally on your Mac with no API costs.
 
-Add your Anthropic API key:
+### Install Ollama
+```bash
+brew install ollama
 ```
-ANTHROPIC_API_KEY=your_actual_api_key_here
+
+### Download the model (one-time, ~2GB)
+```bash
+ollama pull llama3.2:3b
 ```
 
-### Vercel Deployment
-In your Vercel project settings, add these environment variables:
-- `NEXT_PUBLIC_SUPABASE_URL` - Your Supabase project URL
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` - Your Supabase anon key
-- `ANTHROPIC_API_KEY` - Your Anthropic API key
+### Start Ollama (run this before using the app)
+```bash
+ollama serve
+```
 
-## 4. Running Locally
+**Note:** You can also download the Ollama app from https://ollama.ai which runs in the menu bar and auto-starts.
+
+## 4. Running the App Locally
 
 ```bash
 npm install
@@ -51,12 +56,38 @@ npm run dev
 
 Open http://localhost:3000
 
-## 5. Deploying to Vercel
+**Important:** Make sure `ollama serve` is running for AI features to work.
 
-1. Push your code to GitHub
-2. Import the repository in Vercel
-3. Add the environment variables (see above)
-4. Deploy
+## 5. Setting Up for Dad
+
+On Dad's MacBook Air:
+
+1. **Install Ollama:**
+   ```bash
+   brew install ollama
+   ollama pull llama3.2:3b
+   ```
+
+2. **Clone the repo and install:**
+   ```bash
+   git clone https://github.com/maxzipperman/dadsmemoirs.git
+   cd dadsmemoirs
+   npm install
+   ```
+
+3. **Create `.env.local`:**
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://ipyamuhwlmzcyiwsaink.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key_here
+   ```
+
+4. **Run the app:**
+   ```bash
+   ollama serve &
+   npm run dev
+   ```
+
+5. Open http://localhost:3000 and sign in with email.
 
 ## Features Included
 
