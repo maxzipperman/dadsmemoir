@@ -67,17 +67,20 @@ NEXT_PUBLIC_SUPABASE_URL=https://ipyamuhwlmzcyiwsaink.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlweWFtdWh3bG16Y3lpd3NhaW5rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzgwOTMxNzMsImV4cCI6MjA1MzY2OTE3M30.Xelg9HcCkBXuEgWYBpBQkCD04cKvR91fvqq2w_th5hY
 OLLAMA_URL=http://localhost:11434
 OLLAMA_MODEL_FAST=llama3.2:3b
-OLLAMA_MODEL_QUALITY=llama3.2:3b
+OLLAMA_MODEL_QUALITY=llama3.1:8b
 ENVEOF
 
 # Install npm dependencies
 echo "Installing app dependencies (this may take a minute)..."
 npm install
 
-# Pull the AI model
+# Pull the AI models
 echo ""
-echo "Downloading AI model (this may take a few minutes)..."
+echo "Downloading AI models (this may take several minutes)..."
+echo "Downloading fast model..."
 ollama pull llama3.2:3b
+echo "Downloading quality model (larger, optional)..."
+ollama pull llama3.1:8b
 
 # Create the launcher script
 echo "Creating desktop shortcut..."
