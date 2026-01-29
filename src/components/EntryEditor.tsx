@@ -22,6 +22,8 @@ interface Entry {
   user_id: string
   prompt_id: string | null
   custom_prompt: string | null
+  title: string | null
+  link_url: string | null
   content: string
   summary: string | null
   shared_with_family: boolean
@@ -47,6 +49,8 @@ export default function EntryEditor({
   onSaved,
 }: EntryEditorProps) {
   const [content, setContent] = useState(entry?.content || '')
+  const [title, setTitle] = useState(entry?.title || '')
+  const [linkUrl, setLinkUrl] = useState(entry?.link_url || '')
   const [summary, setSummary] = useState(entry?.summary || '')
   const [entryId, setEntryId] = useState(entry?.id || null)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
@@ -58,6 +62,9 @@ export default function EntryEditor({
   const [aiError, setAiError] = useState<string | null>(null)
   const [aiQuality, setAiQuality] = useState<'fast' | 'quality'>('fast')
   const [isSpeaking, setIsSpeaking] = useState(false)
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([])
+  const [selectedVoice, setSelectedVoice] = useState<string>('')
+  const [previousContent, setPreviousContent] = useState<string | null>(null)
 
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const supabase = createClient()
@@ -75,9 +82,41 @@ export default function EntryEditor({
     fetchTags()
   }, [userId])
 
+  // Load available speech voices
+  useEffect(() => {
+    const loadVoices = () => {
+      const voices = window.speechSynthesis.getVoices()
+      // Filter for English voices, prioritize high-quality ones
+      const englishVoices = voices.filter(v => v.lang.startsWith('en'))
+      setAvailableVoices(englishVoices.length > 0 ? englishVoices : voices)
+
+      // Try to select a nice default voice
+      const preferredVoice = englishVoices.find(v =>
+        v.name.includes('Samantha') || // macOS
+        v.name.includes('Daniel') || // macOS
+        v.name.includes('Karen') || // macOS
+        v.name.includes('Google') ||
+        v.name.includes('Natural') ||
+        v.name.includes('Premium')
+      ) || englishVoices[0]
+
+      if (preferredVoice && !selectedVoice) {
+        setSelectedVoice(preferredVoice.name)
+      }
+    }
+
+    loadVoices()
+    // Voices may load asynchronously
+    window.speechSynthesis.onvoiceschanged = loadVoices
+
+    return () => {
+      window.speechSynthesis.onvoiceschanged = null
+    }
+  }, [])
+
   // Autosave logic
-  const saveEntry = useCallback(async (contentToSave: string) => {
-    if (!contentToSave.trim() && !entryId) return // Don't save empty new entries
+  const saveEntry = useCallback(async (contentToSave: string, titleToSave?: string, linkToSave?: string) => {
+    if (!contentToSave.trim() && !titleToSave?.trim() && !entryId) return // Don't save empty new entries
 
     setSaveStatus('saving')
 
@@ -88,6 +127,8 @@ export default function EntryEditor({
           .from('entries')
           .update({
             content: contentToSave,
+            title: titleToSave || null,
+            link_url: linkToSave || null,
             updated_at: new Date().toISOString(),
           })
           .eq('id', entryId)
@@ -101,6 +142,8 @@ export default function EntryEditor({
             user_id: userId,
             prompt_id: prompt?.id || null,
             custom_prompt: customPrompt || null,
+            title: titleToSave || null,
+            link_url: linkToSave || null,
             content: contentToSave,
           })
           .select()
@@ -120,9 +163,13 @@ export default function EntryEditor({
     }
   }, [entryId, prompt, customPrompt, userId, supabase, onSaved])
 
-  // Autosave every 10 seconds when content changes
+  // Autosave every 10 seconds when content, title, or link changes
   useEffect(() => {
-    if (content !== entry?.content) {
+    const hasChanges = content !== entry?.content ||
+                       title !== (entry?.title || '') ||
+                       linkUrl !== (entry?.link_url || '')
+
+    if (hasChanges) {
       setSaveStatus('unsaved')
 
       if (saveTimeoutRef.current) {
@@ -130,7 +177,7 @@ export default function EntryEditor({
       }
 
       saveTimeoutRef.current = setTimeout(() => {
-        saveEntry(content)
+        saveEntry(content, title, linkUrl)
       }, 10000) // 10 seconds
     }
 
@@ -139,14 +186,14 @@ export default function EntryEditor({
         clearTimeout(saveTimeoutRef.current)
       }
     }
-  }, [content, entry?.content, saveEntry])
+  }, [content, title, linkUrl, entry?.content, entry?.title, entry?.link_url, saveEntry])
 
   // Save immediately on manual trigger
   const handleManualSave = () => {
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current)
     }
-    saveEntry(content)
+    saveEntry(content, title, linkUrl)
   }
 
   // Tag management
@@ -237,6 +284,8 @@ export default function EntryEditor({
             .eq('id', entryId)
         }
       } else if (action === 'polish') {
+        // Save current content for undo
+        setPreviousContent(content)
         setContent(data.result)
         setSaveStatus('unsaved')
       }
@@ -260,11 +309,29 @@ export default function EntryEditor({
 
     const utterance = new SpeechSynthesisUtterance(content)
     utterance.rate = 0.9 // Slightly slower for clarity
+
+    // Use selected voice
+    if (selectedVoice) {
+      const voice = availableVoices.find(v => v.name === selectedVoice)
+      if (voice) {
+        utterance.voice = voice
+      }
+    }
+
     utterance.onend = () => setIsSpeaking(false)
     utterance.onerror = () => setIsSpeaking(false)
 
     window.speechSynthesis.speak(utterance)
     setIsSpeaking(true)
+  }
+
+  // Undo AI changes
+  const handleUndoAiChange = () => {
+    if (previousContent !== null) {
+      setContent(previousContent)
+      setPreviousContent(null)
+      setSaveStatus('unsaved')
+    }
   }
 
   // Stop speech on unmount
@@ -320,6 +387,63 @@ export default function EntryEditor({
         <button onClick={handleManualSave} className="btn btn-secondary py-2 px-4">
           Save Now
         </button>
+      </div>
+
+      {/* Title */}
+      <div>
+        <label htmlFor="title" className="block text-lg font-medium text-[var(--navy-800)] mb-2">
+          Title (optional)
+        </label>
+        <input
+          id="title"
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Give this memory a title..."
+          className="w-full px-4 py-3 text-xl border-2 border-[var(--cream-300)] rounded-lg
+                   bg-[var(--cream-50)] text-[var(--navy-900)]
+                   focus:border-[var(--navy-600)] focus:outline-none"
+        />
+      </div>
+
+      {/* Link */}
+      <div>
+        <label htmlFor="link" className="block text-lg font-medium text-[var(--navy-800)] mb-2">
+          Link (optional)
+        </label>
+        <input
+          id="link"
+          type="url"
+          value={linkUrl}
+          onChange={(e) => setLinkUrl(e.target.value)}
+          placeholder="Paste a link to a photo, article, or video..."
+          className="w-full px-4 py-3 text-lg border-2 border-[var(--cream-300)] rounded-lg
+                   bg-[var(--cream-50)] text-[var(--navy-900)]
+                   focus:border-[var(--navy-600)] focus:outline-none"
+        />
+        {linkUrl && (
+          <div className="mt-3 p-4 bg-[var(--cream-200)] rounded-lg">
+            {linkUrl.match(/\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i) ? (
+              <img
+                src={linkUrl}
+                alt="Linked image"
+                className="max-w-full max-h-64 rounded-lg"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = 'none'
+                }}
+              />
+            ) : (
+              <a
+                href={linkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--navy-800)] underline break-all"
+              >
+                {linkUrl}
+              </a>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Writing Area */}
@@ -392,6 +516,29 @@ export default function EntryEditor({
         </div>
       </div>
 
+      {/* Voice Selection */}
+      {availableVoices.length > 0 && (
+        <div className="flex items-center gap-3">
+          <label htmlFor="voice-select" className="text-[var(--navy-600)] font-medium">
+            Reading Voice:
+          </label>
+          <select
+            id="voice-select"
+            value={selectedVoice}
+            onChange={(e) => setSelectedVoice(e.target.value)}
+            className="px-3 py-2 border-2 border-[var(--cream-300)] rounded-lg
+                     bg-[var(--cream-50)] text-[var(--navy-900)]
+                     focus:border-[var(--navy-600)] focus:outline-none"
+          >
+            {availableVoices.map((voice) => (
+              <option key={voice.name} value={voice.name}>
+                {voice.name} {voice.lang !== 'en-US' ? `(${voice.lang})` : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {/* Action Buttons */}
       <div className="flex flex-wrap items-center gap-3">
         <button
@@ -419,6 +566,19 @@ export default function EntryEditor({
         >
           {aiLoading === 'polish' ? 'Polishing...' : 'Polish But Keep My Voice'}
         </button>
+
+        {/* Undo AI Change Button */}
+        {previousContent !== null && (
+          <button
+            onClick={handleUndoAiChange}
+            className="btn btn-ghost text-[var(--navy-600)]"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+            </svg>
+            Undo Polish
+          </button>
+        )}
 
         {/* AI Quality Toggle */}
         <div className="flex items-center gap-2 ml-auto">

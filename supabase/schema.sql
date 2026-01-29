@@ -40,6 +40,8 @@ CREATE TABLE public.entries (
   user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
   prompt_id UUID REFERENCES public.prompts(id) ON DELETE SET NULL,
   custom_prompt TEXT,
+  title TEXT,
+  link_url TEXT,
   content TEXT DEFAULT '',
   summary TEXT,
   shared_with_family BOOLEAN DEFAULT FALSE,

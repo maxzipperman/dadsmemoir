@@ -12,6 +12,8 @@ interface Prompt {
 
 interface Entry {
   custom_prompt: string | null
+  title: string | null
+  link_url: string | null
   content: string
   created_at: string
 }
@@ -23,69 +25,98 @@ type EntryWithRelations = Entry & {
 
 export async function exportToDocx(entry: EntryWithRelations) {
   const prompt = entry.custom_prompt || entry.prompt?.prompt_text || 'No prompt'
+  const title = entry.title || prompt
   const date = new Date(entry.created_at).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   })
 
+  const children: Paragraph[] = [
+    new Paragraph({
+      text: title,
+      heading: HeadingLevel.TITLE,
+    }),
+    new Paragraph({
+      text: date,
+      spacing: { after: 400 },
+    }),
+  ]
+
+  // Add prompt if different from title
+  if (!entry.title || entry.title !== prompt) {
+    children.push(
+      new Paragraph({
+        text: 'Prompt:',
+        heading: HeadingLevel.HEADING_2,
+      }),
+      new Paragraph({
+        spacing: { after: 400 },
+        children: [
+          new TextRun({
+            text: prompt,
+            italics: true,
+          }),
+        ],
+      })
+    )
+  }
+
+  // Add link if present
+  if (entry.link_url) {
+    children.push(
+      new Paragraph({
+        spacing: { after: 400 },
+        children: [
+          new TextRun({
+            text: 'Link: ',
+            bold: true,
+          }),
+          new TextRun({
+            text: entry.link_url,
+          }),
+        ],
+      })
+    )
+  }
+
+  children.push(
+    new Paragraph({
+      text: '',
+      spacing: { after: 200 },
+    }),
+    ...entry.content.split('\n').map(
+      (line) =>
+        new Paragraph({
+          text: line,
+          spacing: { after: 200 },
+        })
+    )
+  )
+
+  if (entry.tags && entry.tags.length > 0) {
+    children.push(
+      new Paragraph({
+        text: '',
+        spacing: { before: 400 },
+      }),
+      new Paragraph({
+        children: [
+          new TextRun({
+            text: `Tags: ${entry.tags.map((t) => t.name).join(', ')}`,
+            italics: true,
+            size: 20,
+          }),
+        ],
+      })
+    )
+  }
+
   const doc = new Document({
     sections: [
       {
         properties: {},
-        children: [
-          new Paragraph({
-            text: "Dad's Memoirs",
-            heading: HeadingLevel.TITLE,
-          }),
-          new Paragraph({
-            text: date,
-            spacing: { after: 400 },
-          }),
-          new Paragraph({
-            text: 'Prompt:',
-            heading: HeadingLevel.HEADING_2,
-          }),
-          new Paragraph({
-            text: prompt,
-            spacing: { after: 400 },
-            children: [
-              new TextRun({
-                text: prompt,
-                italics: true,
-              }),
-            ],
-          }),
-          new Paragraph({
-            text: '',
-            spacing: { after: 200 },
-          }),
-          ...entry.content.split('\n').map(
-            (line) =>
-              new Paragraph({
-                text: line,
-                spacing: { after: 200 },
-              })
-          ),
-          ...(entry.tags && entry.tags.length > 0
-            ? [
-                new Paragraph({
-                  text: '',
-                  spacing: { before: 400 },
-                }),
-                new Paragraph({
-                  text: `Tags: ${entry.tags.map((t) => t.name).join(', ')}`,
-                  children: [
-                    new TextRun({
-                      text: `Tags: ${entry.tags.map((t) => t.name).join(', ')}`,
-                      italics: true,
-                      size: 20,
-                    }),
-                  ],
-                }),
-              ]
-            : []),
-        ],
+        children,
       },
     ],
   })
@@ -109,6 +140,7 @@ export async function exportAllToDocx(entries: EntryWithRelations[]) {
 
   entries.forEach((entry, index) => {
     const prompt = entry.custom_prompt || entry.prompt?.prompt_text || 'No prompt'
+    const title = entry.title || prompt
     const date = new Date(entry.created_at).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
@@ -117,9 +149,13 @@ export async function exportAllToDocx(entries: EntryWithRelations[]) {
 
     children.push(
       new Paragraph({
-        text: `Entry ${index + 1} - ${date}`,
+        text: entry.title ? `${title}` : `Entry ${index + 1}`,
         heading: HeadingLevel.HEADING_1,
         spacing: { before: 600 },
+      }),
+      new Paragraph({
+        text: date,
+        spacing: { after: 200 },
       }),
       new Paragraph({
         children: [
@@ -129,7 +165,28 @@ export async function exportAllToDocx(entries: EntryWithRelations[]) {
           }),
         ],
         spacing: { after: 400 },
-      }),
+      })
+    )
+
+    // Add link if present
+    if (entry.link_url) {
+      children.push(
+        new Paragraph({
+          children: [
+            new TextRun({
+              text: 'Link: ',
+              bold: true,
+            }),
+            new TextRun({
+              text: entry.link_url,
+            }),
+          ],
+          spacing: { after: 400 },
+        })
+      )
+    }
+
+    children.push(
       ...entry.content.split('\n').map(
         (line) =>
           new Paragraph({
@@ -181,19 +238,29 @@ export async function exportAllToDocx(entries: EntryWithRelations[]) {
 
 export async function copyToClipboard(entry: EntryWithRelations) {
   const prompt = entry.custom_prompt || entry.prompt?.prompt_text || 'No prompt'
+  const title = entry.title || "Dad's Memoirs"
   const date = new Date(entry.created_at).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   })
 
-  const text = `Dad's Memoirs - ${date}
+  let text = `${title} - ${date}
 
 Prompt: "${prompt}"
+`
 
+  if (entry.link_url) {
+    text += `\nLink: ${entry.link_url}\n`
+  }
+
+  text += `
 ${entry.content}
+`
 
-${entry.tags && entry.tags.length > 0 ? `Tags: ${entry.tags.map((t) => t.name).join(', ')}` : ''}`
+  if (entry.tags && entry.tags.length > 0) {
+    text += `\nTags: ${entry.tags.map((t) => t.name).join(', ')}`
+  }
 
   await navigator.clipboard.writeText(text.trim())
 

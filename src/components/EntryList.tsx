@@ -24,6 +24,8 @@ interface Entry {
   user_id: string
   prompt_id: string | null
   custom_prompt: string | null
+  title: string | null
+  link_url: string | null
   content: string
   summary: string | null
   shared_with_family: boolean
@@ -270,11 +272,44 @@ export default function EntryList({ userId }: EntryListProps) {
                       </span>
                     )}
                   </p>
-                  <p className="font-medium text-[var(--navy-800)] italic">
-                    "{truncateContent(getPromptDisplay(entry), 100)}"
-                  </p>
+                  {entry.title ? (
+                    <h3 className="text-xl font-semibold text-[var(--navy-900)] mb-1">
+                      {entry.title}
+                    </h3>
+                  ) : (
+                    <p className="font-medium text-[var(--navy-800)] italic">
+                      "{truncateContent(getPromptDisplay(entry), 100)}"
+                    </p>
+                  )}
                 </div>
               </div>
+
+              {/* Link preview */}
+              {entry.link_url && (
+                <div className="mb-3">
+                  {entry.link_url.match(/\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i) ? (
+                    <img
+                      src={entry.link_url}
+                      alt="Linked image"
+                      className="max-w-full max-h-48 rounded-lg"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = 'none'
+                      }}
+                    />
+                  ) : (
+                    <a
+                      href={entry.link_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm text-[var(--navy-600)] underline break-all"
+                    >
+                      {entry.link_url.length > 60
+                        ? entry.link_url.substring(0, 60) + '...'
+                        : entry.link_url}
+                    </a>
+                  )}
+                </div>
+              )}
 
               <p className="text-[var(--navy-700)] mb-4">
                 {truncateContent(entry.content)}

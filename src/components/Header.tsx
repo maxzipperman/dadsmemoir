@@ -34,9 +34,9 @@ export default function Header({ showNav = true }: HeaderProps) {
             </Link>
             <Link
               href="/write"
-              className="btn bg-[var(--gold)] text-[var(--navy-900)] hover:bg-[var(--gold-light)] py-2 px-4"
+              className="btn bg-[var(--gold)] text-[var(--navy-900)] hover:bg-[var(--gold-light)] py-3 px-6 text-lg font-semibold shadow-lg"
             >
-              Write New
+              + Write New
             </Link>
             <button
               onClick={handleSignOut}

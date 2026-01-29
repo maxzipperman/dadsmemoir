@@ -8,6 +8,8 @@ interface EntryEditorWrapperProps {
     user_id: string
     prompt_id: string | null
     custom_prompt: string | null
+    title: string | null
+    link_url: string | null
     content: string
     summary: string | null
     shared_with_family: boolean
