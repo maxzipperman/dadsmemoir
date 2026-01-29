@@ -30,7 +30,7 @@ const CATEGORIES = [
 ]
 
 interface PromptSelectorProps {
-  onSelectPrompt: (prompt: Prompt | null, customPrompt?: string) => void
+  onSelectPrompt: (prompt: Prompt | null, customPrompt?: string, customLink?: string) => void
   onMakeEasier?: (prompt: string) => Promise<string>
 }
 
@@ -40,6 +40,7 @@ export default function PromptSelector({ onSelectPrompt, onMakeEasier }: PromptS
   const [prompts, setPrompts] = useState<Prompt[]>([])
   const [currentPrompt, setCurrentPrompt] = useState<Prompt | null>(null)
   const [customPrompt, setCustomPrompt] = useState('')
+  const [customLink, setCustomLink] = useState('')
   const [loading, setLoading] = useState(false)
   const [makingEasier, setMakingEasier] = useState(false)
 
@@ -95,7 +96,7 @@ export default function PromptSelector({ onSelectPrompt, onMakeEasier }: PromptS
   }
 
   const handleUseCustomPrompt = () => {
-    onSelectPrompt(null, customPrompt)
+    onSelectPrompt(null, customPrompt, customLink)
   }
 
   const handleSelectFromBrowse = (prompt: Prompt) => {
@@ -210,20 +211,50 @@ export default function PromptSelector({ onSelectPrompt, onMakeEasier }: PromptS
       {/* Custom Mode */}
       {mode === 'custom' && (
         <div className="space-y-4">
-          <textarea
-            value={customPrompt}
-            onChange={(e) => setCustomPrompt(e.target.value)}
-            placeholder="Write your own prompt or topic..."
-            rows={3}
-            className="w-full px-4 py-3 text-lg border-2 border-[var(--cream-300)] rounded-lg
-                     bg-[var(--cream-50)] text-[var(--navy-900)] resize-none"
-          />
+          <div>
+            <label className="block text-lg font-medium text-[var(--navy-800)] mb-2">
+              Your Prompt or Topic
+            </label>
+            <textarea
+              value={customPrompt}
+              onChange={(e) => setCustomPrompt(e.target.value)}
+              placeholder="What do you want to write about?"
+              rows={3}
+              className="w-full px-4 py-3 text-lg border-2 border-[var(--cream-300)] rounded-lg
+                       bg-[var(--cream-50)] text-[var(--navy-900)] resize-none"
+            />
+          </div>
+          <div>
+            <label className="block text-lg font-medium text-[var(--navy-800)] mb-2">
+              Link (optional)
+            </label>
+            <input
+              type="url"
+              value={customLink}
+              onChange={(e) => setCustomLink(e.target.value)}
+              placeholder="Paste a link to a photo, article, or video..."
+              className="w-full px-4 py-3 text-lg border-2 border-[var(--cream-300)] rounded-lg
+                       bg-[var(--cream-50)] text-[var(--navy-900)]"
+            />
+            {customLink && customLink.match(/\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i) && (
+              <div className="mt-3 p-4 bg-[var(--cream-200)] rounded-lg">
+                <img
+                  src={customLink}
+                  alt="Linked image preview"
+                  className="max-w-full max-h-48 rounded-lg"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = 'none'
+                  }}
+                />
+              </div>
+            )}
+          </div>
           <button
             onClick={handleUseCustomPrompt}
             disabled={!customPrompt.trim()}
             className="btn btn-primary disabled:opacity-50"
           >
-            Use This Prompt
+            Start Writing
           </button>
         </div>
       )}

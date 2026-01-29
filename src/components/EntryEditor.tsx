@@ -35,6 +35,7 @@ interface EntryEditorProps {
   entry?: Entry & { prompt?: Prompt | null; tags?: Tag[] }
   prompt?: Prompt | null
   customPrompt?: string
+  initialLink?: string
   userId: string
   onSaved?: (entry: Entry) => void
 }
@@ -45,12 +46,13 @@ export default function EntryEditor({
   entry,
   prompt,
   customPrompt,
+  initialLink,
   userId,
   onSaved,
 }: EntryEditorProps) {
   const [content, setContent] = useState(entry?.content || '')
   const [title, setTitle] = useState(entry?.title || '')
-  const [linkUrl, setLinkUrl] = useState(entry?.link_url || '')
+  const [linkUrl, setLinkUrl] = useState(entry?.link_url || initialLink || '')
   const [summary, setSummary] = useState(entry?.summary || '')
   const [entryId, setEntryId] = useState(entry?.id || null)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')

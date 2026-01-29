@@ -12,6 +12,7 @@ export default function WritePage() {
   const [userId, setUserId] = useState<string | null>(null)
   const [selectedPrompt, setSelectedPrompt] = useState<Prompt | null>(null)
   const [customPrompt, setCustomPrompt] = useState<string>('')
+  const [initialLink, setInitialLink] = useState<string>('')
   const [hasStartedWriting, setHasStartedWriting] = useState(false)
   const [loading, setLoading] = useState(true)
 
@@ -31,9 +32,10 @@ export default function WritePage() {
     getUser()
   }, [router, supabase.auth])
 
-  const handleSelectPrompt = (prompt: Prompt | null, custom?: string) => {
+  const handleSelectPrompt = (prompt: Prompt | null, custom?: string, link?: string) => {
     setSelectedPrompt(prompt)
     setCustomPrompt(custom || '')
+    setInitialLink(link || '')
     setHasStartedWriting(true)
   }
 
@@ -106,6 +108,7 @@ export default function WritePage() {
             <EntryEditor
               prompt={selectedPrompt}
               customPrompt={customPrompt}
+              initialLink={initialLink}
               userId={userId}
               onSaved={handleEntrySaved}
             />

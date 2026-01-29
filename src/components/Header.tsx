@@ -25,18 +25,12 @@ export default function Header({ showNav = true }: HeaderProps) {
         </Link>
 
         {showNav && (
-          <nav className="flex items-center gap-4">
+          <nav className="flex items-center gap-6">
             <Link
               href="/"
               className="text-lg hover:text-[var(--cream-300)] transition-colors"
             >
               My Entries
-            </Link>
-            <Link
-              href="/write"
-              className="btn bg-[var(--gold)] text-[var(--navy-900)] hover:bg-[var(--gold-light)] py-3 px-6 text-lg font-semibold shadow-lg"
-            >
-              + Write New
             </Link>
             <button
               onClick={handleSignOut}
