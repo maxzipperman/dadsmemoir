@@ -94,6 +94,7 @@ export default function WritePage() {
             <PromptSelector
               onSelectPrompt={handleSelectPrompt}
               onMakeEasier={handleMakeEasier}
+              userId={userId}
             />
           </div>
         ) : (

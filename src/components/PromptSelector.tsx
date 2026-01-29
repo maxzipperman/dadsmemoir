@@ -32,10 +32,11 @@ const CATEGORIES = [
 interface PromptSelectorProps {
   onSelectPrompt: (prompt: Prompt | null, customPrompt?: string, customLink?: string) => void
   onMakeEasier?: (prompt: string) => Promise<string>
+  userId?: string
 }
 
-export default function PromptSelector({ onSelectPrompt, onMakeEasier }: PromptSelectorProps) {
-  const [mode, setMode] = useState<'random' | 'category' | 'browse' | 'custom'>('random')
+export default function PromptSelector({ onSelectPrompt, onMakeEasier, userId }: PromptSelectorProps) {
+  const [mode, setMode] = useState<'random' | 'category' | 'browse' | 'custom' | 'ai'>('random')
   const [selectedCategory, setSelectedCategory] = useState<string>('')
   const [prompts, setPrompts] = useState<Prompt[]>([])
   const [currentPrompt, setCurrentPrompt] = useState<Prompt | null>(null)
@@ -43,6 +44,10 @@ export default function PromptSelector({ onSelectPrompt, onMakeEasier }: PromptS
   const [customLink, setCustomLink] = useState('')
   const [loading, setLoading] = useState(false)
   const [makingEasier, setMakingEasier] = useState(false)
+  const [aiTopic, setAiTopic] = useState('')
+  const [aiGeneratedPrompts, setAiGeneratedPrompts] = useState<string[]>([])
+  const [generatingPrompts, setGeneratingPrompts] = useState(false)
+  const [aiError, setAiError] = useState<string | null>(null)
 
   const supabase = createClient()
 
@@ -104,6 +109,111 @@ export default function PromptSelector({ onSelectPrompt, onMakeEasier }: PromptS
     onSelectPrompt(prompt)
   }
 
+  const generatePromptsFromTopic = async () => {
+    if (!aiTopic.trim()) return
+
+    setGeneratingPrompts(true)
+    setAiError(null)
+    setAiGeneratedPrompts([])
+
+    try {
+      const response = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'generate_prompts', content: aiTopic }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok || data.error) {
+        setAiError(data.error || 'Failed to generate prompts')
+        setGeneratingPrompts(false)
+        return
+      }
+
+      // Parse the JSON array from the response
+      try {
+        const prompts = JSON.parse(data.result)
+        if (Array.isArray(prompts)) {
+          setAiGeneratedPrompts(prompts)
+        }
+      } catch {
+        // If JSON parsing fails, try to extract prompts from text
+        const lines = data.result.split('\n').filter((line: string) => line.trim())
+        setAiGeneratedPrompts(lines.slice(0, 5))
+      }
+    } catch (error) {
+      setAiError('Cannot connect to AI. Make sure Ollama is running.')
+    }
+
+    setGeneratingPrompts(false)
+  }
+
+  const generatePromptsFromWriting = async () => {
+    if (!userId) return
+
+    setGeneratingPrompts(true)
+    setAiError(null)
+    setAiGeneratedPrompts([])
+
+    try {
+      // Fetch user's recent entries
+      const { data: entries } = await supabase
+        .from('entries')
+        .select('content, custom_prompt, title')
+        .eq('user_id', userId)
+        .order('updated_at', { ascending: false })
+        .limit(10)
+
+      if (!entries || entries.length === 0) {
+        setAiError('Write some entries first, then come back for personalized prompts!')
+        setGeneratingPrompts(false)
+        return
+      }
+
+      // Combine entries into context (limit to ~2000 chars to not overwhelm the model)
+      const entrySummaries = entries.map((e, i) => {
+        const title = e.title || e.custom_prompt || `Entry ${i + 1}`
+        const preview = e.content?.substring(0, 200) || ''
+        return `"${title}": ${preview}...`
+      }).join('\n\n')
+
+      const response = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'generate_from_writing', content: entrySummaries }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok || data.error) {
+        setAiError(data.error || 'Failed to generate prompts')
+        setGeneratingPrompts(false)
+        return
+      }
+
+      // Parse the JSON array from the response
+      try {
+        const prompts = JSON.parse(data.result)
+        if (Array.isArray(prompts)) {
+          setAiGeneratedPrompts(prompts)
+        }
+      } catch {
+        // If JSON parsing fails, try to extract prompts from text
+        const lines = data.result.split('\n').filter((line: string) => line.trim())
+        setAiGeneratedPrompts(lines.slice(0, 5))
+      }
+    } catch (error) {
+      setAiError('Cannot connect to AI. Make sure Ollama is running.')
+    }
+
+    setGeneratingPrompts(false)
+  }
+
+  const handleSelectAiPrompt = (promptText: string) => {
+    onSelectPrompt(null, promptText)
+  }
+
   return (
     <div className="space-y-6">
       {/* Mode Selection */}
@@ -131,6 +241,12 @@ export default function PromptSelector({ onSelectPrompt, onMakeEasier }: PromptS
           className={`btn ${mode === 'custom' ? 'btn-primary' : 'btn-secondary'}`}
         >
           Write My Own
+        </button>
+        <button
+          onClick={() => setMode('ai')}
+          className={`btn ${mode === 'ai' ? 'btn-primary' : 'btn-secondary'}`}
+        >
+          AI Ideas
         </button>
       </div>
 
@@ -259,8 +375,95 @@ export default function PromptSelector({ onSelectPrompt, onMakeEasier }: PromptS
         </div>
       )}
 
+      {/* AI Mode */}
+      {mode === 'ai' && (
+        <div className="space-y-6">
+          {/* Generate from Topic */}
+          <div className="space-y-3">
+            <h3 className="text-lg font-semibold text-[var(--navy-800)]">
+              Generate Prompts About a Topic
+            </h3>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={aiTopic}
+                onChange={(e) => setAiTopic(e.target.value)}
+                placeholder="e.g., childhood summers, my first job, raising kids..."
+                className="flex-1 px-4 py-3 text-lg border-2 border-[var(--cream-300)] rounded-lg
+                         bg-[var(--cream-50)] text-[var(--navy-900)]"
+                onKeyDown={(e) => e.key === 'Enter' && generatePromptsFromTopic()}
+              />
+              <button
+                onClick={generatePromptsFromTopic}
+                disabled={generatingPrompts || !aiTopic.trim()}
+                className="btn btn-primary disabled:opacity-50"
+              >
+                {generatingPrompts ? 'Thinking...' : 'Generate'}
+              </button>
+            </div>
+          </div>
+
+          {/* Generate from Writing */}
+          {userId && (
+            <div className="space-y-3">
+              <h3 className="text-lg font-semibold text-[var(--navy-800)]">
+                Based on What You've Written
+              </h3>
+              <p className="text-[var(--navy-600)]">
+                Let AI suggest prompts based on people, places, and stories from your existing entries.
+              </p>
+              <button
+                onClick={generatePromptsFromWriting}
+                disabled={generatingPrompts}
+                className="btn btn-secondary disabled:opacity-50"
+              >
+                {generatingPrompts ? 'Reading your entries...' : 'Suggest Prompts From My Writing'}
+              </button>
+            </div>
+          )}
+
+          {/* AI Error */}
+          {aiError && (
+            <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-800">
+              <p>{aiError}</p>
+              <button onClick={() => setAiError(null)} className="text-sm underline mt-2">
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* AI Generated Prompts */}
+          {aiGeneratedPrompts.length > 0 && (
+            <div className="space-y-3">
+              <h3 className="text-lg font-semibold text-[var(--navy-800)]">
+                Choose a Prompt
+              </h3>
+              <div className="space-y-2">
+                {aiGeneratedPrompts.map((promptText, index) => (
+                  <button
+                    key={index}
+                    onClick={() => handleSelectAiPrompt(promptText)}
+                    className="w-full text-left p-4 rounded-lg border-2 border-[var(--cream-300)]
+                             hover:border-[var(--navy-600)] bg-[var(--cream-50)] transition-colors"
+                  >
+                    {promptText}
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={() => aiTopic ? generatePromptsFromTopic() : generatePromptsFromWriting()}
+                disabled={generatingPrompts}
+                className="btn btn-ghost"
+              >
+                Generate More Ideas
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Current Prompt Display */}
-      {currentPrompt && mode !== 'custom' && (
+      {currentPrompt && mode !== 'custom' && mode !== 'ai' && (
         <div className="space-y-4">
           <div className="prompt-card">
             <div className="category-pill mb-3 bg-[var(--cream-200)] text-[var(--navy-800)]">

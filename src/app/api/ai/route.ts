@@ -52,6 +52,27 @@ Return only the polished text, nothing else.`
         prompt = `Please lightly polish this memoir entry while keeping the author's voice:\n\n${content}`
         break
 
+      case 'generate_prompts':
+        systemPrompt = `You are helping a 75-year-old man write his memoirs by creating thoughtful writing prompts. Generate 5 specific, personal prompts based on the topic provided. The prompts should:
+- Be specific and evocative (not generic)
+- Encourage storytelling and personal reflection
+- Be warm and inviting
+- Cover different angles of the topic
+Return ONLY a JSON array of 5 prompt strings, like: ["prompt 1", "prompt 2", "prompt 3", "prompt 4", "prompt 5"]`
+        prompt = `Generate 5 memoir writing prompts about: ${content}`
+        break
+
+      case 'generate_from_writing':
+        systemPrompt = `You are helping a 75-year-old man continue writing his memoirs. Based on what he has already written, suggest 5 follow-up prompts that would help him explore related memories. The prompts should:
+- Reference specific people, places, or events from his writing
+- Encourage him to go deeper into stories he's started
+- Explore related time periods or themes
+- Be warm and encouraging
+- NOT repeat topics he's already covered thoroughly
+Return ONLY a JSON array of 5 prompt strings, like: ["prompt 1", "prompt 2", "prompt 3", "prompt 4", "prompt 5"]`
+        prompt = `Based on these memoir entries, suggest 5 follow-up prompts:\n\n${content}`
+        break
+
       default:
         return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
     }
