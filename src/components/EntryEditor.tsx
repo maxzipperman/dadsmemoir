@@ -56,6 +56,7 @@ export default function EntryEditor({
   const [showTagDropdown, setShowTagDropdown] = useState(false)
   const [aiLoading, setAiLoading] = useState<string | null>(null)
   const [aiError, setAiError] = useState<string | null>(null)
+  const [aiQuality, setAiQuality] = useState<'fast' | 'quality'>('fast')
   const [isSpeaking, setIsSpeaking] = useState(false)
 
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -215,7 +216,7 @@ export default function EntryEditor({
       const response = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, content }),
+        body: JSON.stringify({ action, content, quality: aiQuality }),
       })
 
       const data = await response.json()
@@ -392,7 +393,7 @@ export default function EntryEditor({
       </div>
 
       {/* Action Buttons */}
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button
           onClick={handleReadAloud}
           className={`btn ${isSpeaking ? 'btn-primary' : 'btn-secondary'}`}
@@ -418,6 +419,37 @@ export default function EntryEditor({
         >
           {aiLoading === 'polish' ? 'Polishing...' : 'Polish But Keep My Voice'}
         </button>
+
+        {/* AI Quality Toggle */}
+        <div className="flex items-center gap-2 ml-auto">
+          <span className="text-sm text-[var(--navy-600)]">AI Mode:</span>
+          <button
+            onClick={() => setAiQuality(aiQuality === 'fast' ? 'quality' : 'fast')}
+            className={`relative inline-flex h-8 w-28 items-center rounded-full transition-colors ${
+              aiQuality === 'quality' ? 'bg-[var(--navy-800)]' : 'bg-[var(--cream-300)]'
+            }`}
+          >
+            <span
+              className={`inline-block h-6 w-12 transform rounded-full bg-white shadow transition-transform ${
+                aiQuality === 'quality' ? 'translate-x-14' : 'translate-x-1'
+              }`}
+            />
+            <span
+              className={`absolute left-2 text-xs font-medium ${
+                aiQuality === 'fast' ? 'text-[var(--navy-800)]' : 'text-[var(--cream-200)]'
+              }`}
+            >
+              Fast
+            </span>
+            <span
+              className={`absolute right-2 text-xs font-medium ${
+                aiQuality === 'quality' ? 'text-white' : 'text-[var(--navy-600)]'
+              }`}
+            >
+              Quality
+            </span>
+          </button>
+        </div>
       </div>
 
       {/* AI Error Display */}

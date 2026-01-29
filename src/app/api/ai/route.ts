@@ -1,15 +1,20 @@
 import { NextResponse } from 'next/server'
 
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434'
-const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'llama3.2:3b'
+
+// Model options - can be overridden in .env.local
+const FAST_MODEL = process.env.OLLAMA_MODEL_FAST || 'llama3.2:3b'
+const QUALITY_MODEL = process.env.OLLAMA_MODEL_QUALITY || 'llama3.1:8b'
 
 export async function POST(request: Request) {
   try {
-    const { action, content } = await request.json()
+    const { action, content, quality = 'fast' } = await request.json()
 
     if (!content) {
       return NextResponse.json({ error: 'Content is required' }, { status: 400 })
     }
+
+    const model = quality === 'quality' ? QUALITY_MODEL : FAST_MODEL
 
     let prompt: string
     let systemPrompt: string
@@ -55,7 +60,7 @@ Return only the polished text, nothing else.`
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: OLLAMA_MODEL,
+        model,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: prompt },
@@ -67,6 +72,15 @@ Return only the polished text, nothing else.`
     if (!response.ok) {
       const errorText = await response.text()
       console.error('Ollama error:', errorText)
+
+      // Check if model is not found
+      if (errorText.includes('not found')) {
+        return NextResponse.json(
+          { error: `Model "${model}" not found. Run: ollama pull ${model}` },
+          { status: 503 }
+        )
+      }
+
       return NextResponse.json(
         { error: 'AI service unavailable. Make sure Ollama is running.' },
         { status: 503 }
@@ -76,7 +90,7 @@ Return only the polished text, nothing else.`
     const data = await response.json()
     const result = data.message?.content || ''
 
-    return NextResponse.json({ result })
+    return NextResponse.json({ result, model })
   } catch (error) {
     console.error('AI API error:', error)
 
