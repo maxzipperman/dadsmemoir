@@ -6,6 +6,7 @@ import { AutosaveBox } from '../ui/AutosaveBox'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { Page } from '../ui/Page'
 import { ReadAloud } from '../ui/ReadAloud'
+import { downloadDocx, storyBlocks } from '../export'
 
 type StoryResponse = { story: Story; transcript: { role: 'partner' | 'him'; text: string }[]; themes?: Theme[] }
 
@@ -56,6 +57,10 @@ export function StoryPage() {
       </div>
       <div className="flex flex-wrap gap-4">
         <ReadAloud text={text} />
+        <button type="button" className="secondary-button" onClick={async () => {
+          const d = await apiGet<StoryResponse>(`/api/stories/${story.id}`)
+          await downloadDocx(storyBlocks(d.story), d.story.title || 'story')
+        }}>Download as a Word file</button>
         {transcript.length > 0 && (
           <button type="button" className="secondary-button" onClick={() => setShowTranscript((v) => !v)}>
             {showTranscript ? 'Hide what I said' : 'Show what I said'}

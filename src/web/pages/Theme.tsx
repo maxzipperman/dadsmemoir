@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { Page } from '../ui/Page'
 import { ReadAloud } from '../ui/ReadAloud'
 import { shortDate } from '../ui/dates'
+import { downloadDocx, themeBlocks } from '../export'
 
 type Sources = Record<string, { href: string; title: string }>
 type ThemeResponse = {
@@ -96,7 +97,12 @@ export function ThemePage() {
       {data.synthesis ? (
         <section className="card space-y-6">
           <SynthesisView synthesis={data.synthesis} sources={data.sources} />
-          <ReadAloud text={readText} />
+          <div className="flex flex-wrap gap-4">
+            <ReadAloud text={readText} />
+            <button type="button" className="secondary-button" onClick={() => downloadDocx(themeBlocks(data.theme.name, data.synthesis!.body.paragraphs.map((p) => p.text)), data.theme.name)}>
+              Download as a Word file
+            </button>
+          </div>
         </section>
       ) : (
         <p className="text-xl">The helper hasn't written this one up yet.</p>

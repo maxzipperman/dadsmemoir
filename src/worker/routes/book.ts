@@ -1,13 +1,14 @@
 import { Hono } from 'hono'
 import type { AppBindings } from '../env'
-import type { SynthesisBody } from '../../shared/types'
+import type { ChapterItem, SynthesisBody } from '../../shared/types'
+import { createChapter, getChapter, getChapterItems, listChapterVersions, listChapters, saveChapterVersion, setChapterItems, setChapterOrder, softDeleteChapter, updateChapter, updateChapterDraft } from '../db/chapters'
 import { getArticle } from '../db/articles'
 import { getComment } from '../db/comments'
 import { getStory } from '../db/stories'
 import { getSynthesisVersion, latestSynthesis, listSynthesisVersions, saveSynthesis } from '../db/syntheses'
 import { getTheme, itemsForTheme, listThemesWithCounts, mergeThemes, renameTheme } from '../db/themes'
-import { aiErrorResponse, callClaudeJson } from '../ai/client'
-import { SYNTHESIS } from '../ai/instructions'
+import { aiErrorResponse, callClaude, callClaudeJson } from '../ai/client'
+import { CHAPTER_DRAFT, SYNTHESIS } from '../ai/instructions'
 
 export const bookRoutes = new Hono<AppBindings>()
 
@@ -140,4 +141,95 @@ bookRoutes.post('/themes/:id/synthesize', async (c) => {
   if (paragraphs.length === 0) return c.json({ error: 'ai_unavailable' }, 502)
   const synthesis = await saveSynthesis(db, theme.id, { paragraphs })
   return c.json({ synthesis, sources: await resolveSources(db, synthesis.body) })
+})
+
+// ---- Chapters ----
+
+export const CHAPTER_INPUT_MAX = 30000
+
+async function chapterItemTexts(db: D1Database, items: ChapterItem[]) {
+  const out: { kind: ChapterItem['kind']; id: string; title: string; text: string }[] = []
+  for (const it of items) {
+    if (it.kind === 'story') {
+      const s = await getStory(db, it.id)
+      if (s) out.push({ kind: 'story', id: s.id, title: s.title || 'Untitled story', text: s.text })
+    } else {
+      const theme = await getTheme(db, it.id)
+      const syn = theme ? await latestSynthesis(db, theme.id) : null
+      if (theme) out.push({ kind: 'synthesis', id: theme.id, title: `What I think about ${theme.name}`, text: syn?.body.paragraphs.map((p) => p.text).join('\n\n') ?? '' })
+    }
+  }
+  return out
+}
+
+bookRoutes.get('/chapters', async (c) => c.json({ items: await listChapters(c.env.DB) }))
+
+bookRoutes.post('/chapters', async (c) => {
+  const body = await c.req.json<{ title?: string }>().catch(() => ({}) as { title?: string })
+  const title = (body.title ?? '').trim()
+  if (!title) return c.json({ error: 'empty' }, 400)
+  return c.json({ chapter: await createChapter(c.env.DB, title.slice(0, 200)) })
+})
+
+bookRoutes.put('/chapters/order', async (c) => {
+  const body = await c.req.json<{ ids?: string[] }>().catch(() => ({}) as { ids?: string[] })
+  if (!Array.isArray(body.ids)) return c.json({ error: 'bad_request' }, 400)
+  await setChapterOrder(c.env.DB, body.ids.map(String))
+  return c.json({ ok: true })
+})
+
+bookRoutes.get('/chapters/:id', async (c) => {
+  const db = c.env.DB
+  const chapter = await getChapter(db, c.req.param('id'))
+  if (!chapter) return c.json({ error: 'not_found' }, 404)
+  const items = await chapterItemTexts(db, await getChapterItems(db, chapter.id))
+  return c.json({ chapter, items: items.map(({ kind, id, title }) => ({ kind, id, title })), versions: await listChapterVersions(db, chapter.id) })
+})
+
+bookRoutes.patch('/chapters/:id', async (c) => {
+  const body = await c.req.json<{ title?: string; draftText?: string }>().catch(() => ({}) as { title?: string; draftText?: string })
+  await updateChapter(c.env.DB, c.req.param('id'), {
+    title: typeof body.title === 'string' && body.title.trim() ? body.title.trim() : undefined,
+    draftText: typeof body.draftText === 'string' ? body.draftText : undefined,
+  })
+  return c.json({ ok: true })
+})
+
+bookRoutes.put('/chapters/:id/items', async (c) => {
+  const body = await c.req.json<{ items?: ChapterItem[] }>().catch(() => ({}) as { items?: ChapterItem[] })
+  const items = (body.items ?? []).filter((i) => (i.kind === 'story' || i.kind === 'synthesis') && typeof i.id === 'string')
+  await setChapterItems(c.env.DB, c.req.param('id'), items)
+  return c.json({ ok: true })
+})
+
+bookRoutes.post('/chapters/:id/draft', async (c) => {
+  const db = c.env.DB
+  const chapter = await getChapter(db, c.req.param('id'))
+  if (!chapter) return c.json({ error: 'not_found' }, 404)
+  const pieces = (await chapterItemTexts(db, await getChapterItems(db, chapter.id))).filter((p) => p.text.trim())
+  if (pieces.length === 0) return c.json({ error: 'nothing_yet' }, 400)
+  let material = ''
+  for (const p of pieces) {
+    const block = `--- ${p.title} ---\n${p.text}\n\n`
+    if (material.length + block.length > CHAPTER_INPUT_MAX) { material += block.slice(0, CHAPTER_INPUT_MAX - material.length); break }
+    material += block
+  }
+  let text: string
+  try {
+    ;({ text } = await callClaude(c.env, {
+      tier: 'large', purpose: 'chapter_draft', system: CHAPTER_DRAFT, maxTokens: 8000,
+      messages: [{ role: 'user', content: `Chapter title: ${chapter.title}\n\nThe pieces, in the order he chose:\n\n${material}` }],
+    }))
+  } catch (e) {
+    return aiErrorResponse(c, e)
+  }
+  if (!text.trim()) return c.json({ error: 'ai_unavailable' }, 502)
+  if (chapter.draftText.trim()) await saveChapterVersion(db, chapter.id, chapter.draftText)
+  await updateChapterDraft(db, chapter.id, text.trim())
+  return c.json({ chapter: await getChapter(db, chapter.id) })
+})
+
+bookRoutes.delete('/chapters/:id', async (c) => {
+  await softDeleteChapter(c.env.DB, c.req.param('id'))
+  return c.json({ ok: true })
 })
