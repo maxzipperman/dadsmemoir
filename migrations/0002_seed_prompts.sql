@@ -1,8 +1,8 @@
+-- Memoir prompts carried over from the original app.
 -- Seed prompts for Dad's Memoirs
--- Run this after schema.sql
 
 -- Family History
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('Family History', 'What do you know about your grandparents? Where did they come from and what were their lives like?'),
 ('Family History', 'Describe a typical family gathering from your childhood. Who was there and what did you do?'),
 ('Family History', 'What family traditions were most important to you growing up?'),
@@ -17,7 +17,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('Family History', 'What was your family''s relationship with religion or faith?');
 
 -- Career
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('Career', 'What was your very first job? How much did you earn and what did you learn?'),
 ('Career', 'Describe a mentor who shaped your professional life.'),
 ('Career', 'What was the proudest moment of your career?'),
@@ -32,7 +32,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('Career', 'What did retirement feel like after so many years of working?');
 
 -- Life Lessons
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('Life Lessons', 'What is the most important lesson life has taught you?'),
 ('Life Lessons', 'Describe a mistake that turned out to be a blessing in disguise.'),
 ('Life Lessons', 'What do you wish you had known at age 25?'),
@@ -47,7 +47,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('Life Lessons', 'What have your children taught you about life?');
 
 -- Decades: 1950s
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('1950s', 'What do you remember about the 1950s? What was daily life like?'),
 ('1950s', 'What music, movies, or TV shows do you remember from the 1950s?'),
 ('1950s', 'What was school like in the 1950s?'),
@@ -60,7 +60,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('1950s', 'What was the first TV your family owned? What did you watch?');
 
 -- Decades: 1960s
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('1960s', 'Where were you when JFK was assassinated? How did it affect you?'),
 ('1960s', 'What do you remember about the civil rights movement?'),
 ('1960s', 'Did the Vietnam War affect you or your family directly?'),
@@ -73,7 +73,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('1960s', 'How did the assassinations of MLK and RFK affect you?');
 
 -- Decades: 1970s
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('1970s', 'What do you remember about Watergate and Nixon''s resignation?'),
 ('1970s', 'How did the oil crisis and gas lines affect your daily life?'),
 ('1970s', 'What music defined the 1970s for you?'),
@@ -86,7 +86,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('1970s', 'What was inflation like in the late 1970s? How did you cope?');
 
 -- Decades: 1980s
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('1980s', 'What do you remember about the Reagan years?'),
 ('1980s', 'How did personal computers change your work or home life?'),
 ('1980s', 'What music, movies, or TV defined the 1980s for you?'),
@@ -99,7 +99,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('1980s', 'How did your career evolve during the 1980s?');
 
 -- Decades: 1990s
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('1990s', 'What do you remember about the fall of the Soviet Union?'),
 ('1990s', 'How did the internet first enter your life?'),
 ('1990s', 'What was family life like in the 1990s?'),
@@ -112,7 +112,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('1990s', 'What was different about raising kids or grandkids in the 1990s?');
 
 -- Decades: 2000s
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('2000s', 'Where were you on September 11, 2001? How did that day change you?'),
 ('2000s', 'How did the wars in Iraq and Afghanistan affect your view of America?'),
 ('2000s', 'When did you first get a smartphone? How did it change your life?'),
@@ -125,7 +125,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('2000s', 'What music, movies, or events defined the 2000s for you?');
 
 -- Decades: 2010s
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('2010s', 'How has being a grandparent shaped this decade for you?'),
 ('2010s', 'What technology from the 2010s still amazes you?'),
 ('2010s', 'How did you stay connected with family in the 2010s?'),
@@ -138,7 +138,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('2010s', 'What do you want your grandchildren to know about this era?');
 
 -- Decades: 2020s
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('2020s', 'How did you experience the COVID-19 pandemic?'),
 ('2020s', 'What was isolation and lockdown like for you?'),
 ('2020s', 'How did video calls change how you connect with family?'),
@@ -151,7 +151,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('2020s', 'What message do you want future generations to remember?');
 
 -- Parents
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('Parents', 'Describe your mother. What was she like as a person?'),
 ('Parents', 'Describe your father. What was he like as a person?'),
 ('Parents', 'What did your parents do for a living?'),
@@ -166,7 +166,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('Parents', 'How did you feel when your parents passed away?');
 
 -- Siblings
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('Siblings', 'Describe your siblings and your relationships with them growing up.'),
 ('Siblings', 'What is your favorite memory with a sibling?'),
 ('Siblings', 'What did you fight about with your siblings as kids?'),
@@ -181,7 +181,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('Siblings', 'What secrets did you share with your siblings?');
 
 -- Philosophy
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('Philosophy', 'What do you believe is the meaning of life?'),
 ('Philosophy', 'Do you believe in God? How has your faith evolved over time?'),
 ('Philosophy', 'What do you think happens after death?'),
@@ -196,7 +196,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('Philosophy', 'What wisdom would you share with the world if everyone would listen?');
 
 -- Politics
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('Politics', 'How have your political views changed over your lifetime?'),
 ('Politics', 'Which president do you most admire and why?'),
 ('Politics', 'What political event affected you most personally?'),
@@ -211,7 +211,7 @@ INSERT INTO public.prompts (category, prompt_text) VALUES
 ('Politics', 'What do you wish young people understood about civic duty?');
 
 -- Sports (with basketball and football emphasis)
-INSERT INTO public.prompts (category, prompt_text) VALUES
+INSERT INTO prompts (category, prompt_text) VALUES
 ('Sports', 'What is your earliest memory of watching or playing sports?'),
 ('Sports', 'Who was your favorite athlete growing up and why?'),
 ('Sports', 'Did you play any sports in high school or college? Tell us about it.'),
