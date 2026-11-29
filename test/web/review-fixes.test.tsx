@@ -71,10 +71,12 @@ describe('local copies of unsent writing', () => {
   })
 
   it('brings back an unsent reaction in the Save window', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     localStorage.setItem('draft:capture:https://news.com/a', 'my reaction')
     vi.stubGlobal('fetch', vi.fn(async () => jsonRes({})))
     render(<MemoryRouter initialEntries={['/capture?u=https%3A%2F%2Fnews.com%2Fa&t=News']}><Capture /></MemoryRouter>)
-    expect(await screen.findByLabelText('What do you think about this?', {}, { timeout: 4000 })).toHaveValue('my reaction')
+    await act(async () => { vi.advanceTimersByTime(3000) })
+    expect(await screen.findByLabelText('What do you think about this?')).toHaveValue('my reaction')
   })
 })
 

@@ -7,8 +7,8 @@ Claude API for the writing helper. Everything below is done once.
 
 ## What you need
 
-- A Cloudflare account with a **domain** on it (for example `ourfamily.com`). Cloudflare can only send the
-  sign-in emails from a real domain — the free `workers.dev` address can't send email.
+- The domain **donzipp.com**, already on your Cloudflare account. The site lives at `https://donzipp.com`
+  and sign-in emails come from `book@donzipp.com`.
 - An **Anthropic API key** from <https://console.anthropic.com>. This is separate from your Claude Team plan.
 - Your dad's email address — the one he can open on his laptop.
 - Node.js 22 on your own computer.
@@ -40,10 +40,10 @@ doing anything. To roll back: `npx wrangler d1 time-travel restore dads-book --t
 ## 3. Turn on email sending
 
 ```bash
-npx wrangler email sending enable <your-domain>
+npx wrangler email sending enable donzipp.com
 ```
 
-In `wrangler.jsonc`, set `MAIL_FROM` to an address on that domain, for example `book@<your-domain>`.
+`MAIL_FROM` is already set to `book@donzipp.com` in `wrangler.jsonc`.
 
 ## 4. Store the secrets
 
@@ -87,16 +87,16 @@ requests (a few cents) and measure actual usage.
 ## 6. Deploy
 
 ```bash
-PUBLIC_ORIGIN=https://book.<your-domain> npm run deploy
+npm run deploy
 ```
 
-`PUBLIC_ORIGIN` must be the site's final address: the Save to My Book button is built with it. Then, in the
-Cloudflare dashboard, attach `book.<your-domain>` to the `dads-book` Worker (Workers → dads-book →
-Settings → Domains & Routes).
+This builds the Save to My Book button for `https://donzipp.com` and attaches the site to that address
+automatically (the `routes` entry in `wrangler.jsonc`). If anything else is already using `donzipp.com` in
+Cloudflare (for example a parking page), remove it first.
 
 ## 7. Set up Dad's laptop (Mac, Chrome)
 
-1. Open `https://book.<your-domain>` in Chrome. Click **Email me a code**, open his email, type the code. He
+1. Open `https://donzipp.com` in Chrome. Click **Email me a code**, open his email, type the code. He
    stays signed in on that computer for a year, and the year renews whenever he uses it.
 2. Put the site in his Dock: Chrome menu (⋮) → Cast, save, and share → **Install page as app** (or
    **Create shortcut**, ticking "Open as window").

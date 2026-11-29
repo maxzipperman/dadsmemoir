@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "npm run build:bookmarklet && vite build",
     "build:bookmarklet": "node scripts/build-bookmarklet.mjs",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "PUBLIC_ORIGIN=${PUBLIC_ORIGIN:-https://donzipp.com} npm run build && wrangler deploy",
     "test": "vitest run",
     "e2e": "playwright test",
     "typecheck": "tsc --noEmit",

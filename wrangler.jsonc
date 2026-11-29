@@ -19,7 +19,8 @@
   "send_email": [{ "name": "EMAIL" }],
   "vars": {
     "MONTHLY_BUDGET_USD": "20",
-    "MAIL_FROM": "book@example.com"
+    "MAIL_FROM": "book@donzipp.com"
   },
+  "routes": [{ "pattern": "donzipp.com", "custom_domain": true }],
   "observability": { "enabled": true }
 }
