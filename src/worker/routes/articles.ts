@@ -5,6 +5,7 @@ import { createArticle, findArticleByUrlKey, touchArticle } from '../db/articles
 import { addComment } from '../db/comments'
 import { indexItem } from '../db/search'
 import { enrichArticle } from '../ai/enrich'
+import { runInBackground } from '../background'
 import { capText, decodeFacebookLink, fetchReadable, isFacebookUrl, normalizeUrlKey, sharedByFromTitle } from '../capture/extract'
 
 export const articleRoutes = new Hono<AppBindings>()
@@ -100,19 +101,11 @@ async function capture(env: Env, input: CaptureInput): Promise<{ article: Articl
   return { article, duplicate: false, isNew: true }
 }
 
-function scheduleEnrich(c: { executionCtx: ExecutionContext; env: Env }, id: string) {
-  try {
-    c.executionCtx.waitUntil(enrichArticle(c.env, id))
-  } catch {
-    /* no execution context (e.g. some tests) */
-  }
-}
-
 articleRoutes.post('/articles/capture', async (c) => {
   const input = await c.req.json<CaptureInput>().catch(() => null)
   if (!input || typeof input.url !== 'string') return c.json({ error: 'bad_request' }, 400)
   const out = await capture(c.env, input)
-  if (out.isNew) scheduleEnrich(c, out.article.id)
+  if (out.isNew) runInBackground(c, enrichArticle(c.env, out.article.id))
   return c.json({ article: out.article, duplicate: out.duplicate })
 })
 
@@ -121,6 +114,6 @@ articleRoutes.post('/articles/from-url', async (c) => {
   const url = clean(input?.url)
   if (!/^https?:\/\//i.test(url)) return c.json({ error: 'bad_url' }, 400)
   const out = await capture(c.env, { url, reaction: input?.reaction, serverFetch: true })
-  if (out.isNew) scheduleEnrich(c, out.article.id)
+  if (out.isNew) runInBackground(c, enrichArticle(c.env, out.article.id))
   return c.json({ article: out.article, duplicate: out.duplicate })
 })
