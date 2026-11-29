@@ -8,6 +8,8 @@ import { restoreChapter } from '../db/chapters'
 import { listRecentlyRemoved } from '../db/removed'
 import { indexItem } from '../db/search'
 import { indexArticle } from './articles'
+import { monthSpend } from '../db/usage'
+import { budgetUsd, monthKey } from '../ai/client'
 
 export const accountRoutes = new Hono<AppBindings>()
 
@@ -73,4 +75,20 @@ accountRoutes.post('/restore', async (c) => {
       return c.json({ error: 'bad_request' }, 400)
   }
   return c.json({ ok: true })
+})
+
+const EXPORT_TABLES = [
+  'articles', 'comments', 'conversations', 'messages', 'stories', 'themes', 'item_themes',
+  'syntheses', 'chapters', 'chapter_items', 'chapter_versions', 'profile',
+] as const
+
+accountRoutes.get('/export', async (c) => {
+  const out: Record<string, unknown> = { exportedAt: new Date().toISOString() }
+  for (const t of EXPORT_TABLES) out[t] = (await c.env.DB.prepare(`SELECT * FROM ${t}`).all()).results
+  return c.json(out)
+})
+
+accountRoutes.get('/usage', async (c) => {
+  const spent = await monthSpend(c.env.DB, monthKey(new Date()))
+  return c.json({ spentUsd: Math.round(spent * 100) / 100, budgetUsd: budgetUsd(c.env) })
 })

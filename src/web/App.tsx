@@ -11,6 +11,7 @@ import { StoryPage, Stories } from './pages/Story'
 import { MyBook } from './pages/MyBook'
 import { ThemePage } from './pages/Theme'
 import { ChapterPage } from './pages/Chapter'
+import { Settings } from './pages/Settings'
 import { SignIn } from './pages/SignIn'
 import { Page } from './ui/Page'
 
@@ -32,6 +33,7 @@ export function AppRoutes() {
       <Route path="/book" element={<MyBook />} />
       <Route path="/book/themes/:id" element={<ThemePage />} />
       <Route path="/chapters/:id" element={<ChapterPage />} />
+      <Route path="/settings" element={<Settings />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   )
