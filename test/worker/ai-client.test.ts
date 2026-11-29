@@ -40,6 +40,20 @@ describe('callClaude', () => {
     await expect(callClaude(env, req, { transport: bad, now })).rejects.toBeInstanceOf(AiUnavailableError)
   })
 
+  it('leaves room for thinking and sets effort (low by default on the small tier)', async () => {
+    const t = vi.fn(okTransport)
+    await callClaude(env, { ...req, tier: 'small', maxTokens: 300 }, { transport: t, now })
+    await callClaude(env, { ...req, tier: 'large', maxTokens: 300, effort: 'medium' }, { transport: t, now })
+    expect(t.mock.calls[0][0].max_tokens).toBeGreaterThanOrEqual(2048)
+    expect(t.mock.calls[0][0].effort).toBe('low')
+    expect(t.mock.calls[1][0].effort).toBe('medium')
+  })
+
+  it('treats an empty reply (for example a declined request) as unavailable', async () => {
+    const empty: Transport = async () => ({ text: '   ', inputTokens: 5, outputTokens: 0 })
+    await expect(callClaude(env, req, { transport: empty, now })).rejects.toBeInstanceOf(AiUnavailableError)
+  })
+
   it('defaults the budget to $20 when unset', async () => {
     await recordUsage(env.DB, { month: '2026-12', tier: 'large', purpose: 'x', inputTokens: 0, outputTokens: 0, costUsd: 20 })
     const e = { ...env, MONTHLY_BUDGET_USD: undefined as unknown as string }

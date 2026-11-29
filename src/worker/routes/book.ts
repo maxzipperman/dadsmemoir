@@ -128,7 +128,7 @@ bookRoutes.post('/themes/:id/synthesize', async (c) => {
   let reply: SynthesisBody
   try {
     reply = await callClaudeJson(c.env, {
-      tier: 'large', purpose: 'synthesis', system: SYNTHESIS, maxTokens: 2500,
+      tier: 'large', purpose: 'synthesis', system: SYNTHESIS, maxTokens: 8000,
       messages: [{ role: 'user', content: `Theme: ${theme.name}\n\n${material}` }],
     }, isSynthesisReply)
   } catch (e) {
@@ -217,7 +217,7 @@ bookRoutes.post('/chapters/:id/draft', async (c) => {
   let text: string
   try {
     ;({ text } = await callClaude(c.env, {
-      tier: 'large', purpose: 'chapter_draft', system: CHAPTER_DRAFT, maxTokens: 8000,
+      tier: 'large', purpose: 'chapter_draft', system: CHAPTER_DRAFT, maxTokens: 14000,
       messages: [{ role: 'user', content: `Chapter title: ${chapter.title}\n\nThe pieces, in the order he chose:\n\n${material}` }],
     }))
   } catch (e) {

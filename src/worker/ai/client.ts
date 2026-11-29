@@ -5,6 +5,10 @@ import { monthSpend, recordUsage } from '../db/usage'
 
 export type Tier = 'large' | 'small'
 export type ChatMessage = { role: 'user' | 'assistant'; content: string }
+export type Effort = 'low' | 'medium' | 'high'
+
+/** Current models think before answering, and thinking counts toward max_tokens, so never go below this. */
+export const MIN_MAX_TOKENS = 2048
 
 export type Transport = (params: {
   apiKey: string
@@ -12,6 +16,7 @@ export type Transport = (params: {
   system: string
   messages: ChatMessage[]
   max_tokens: number
+  effort: Effort
   cacheSystem: boolean
 }) => Promise<{ text: string; inputTokens: number; outputTokens: number }>
 
@@ -24,6 +29,8 @@ export interface ClaudeRequest {
   system: string
   messages: ChatMessage[]
   maxTokens: number
+  /** How hard the model thinks. Defaults to 'low' on the small tier and 'medium' on the large tier. */
+  effort?: Effort
   cacheSystem?: boolean
 }
 
@@ -42,6 +49,7 @@ export const anthropicTransport: Transport = async (p) => {
     max_tokens: p.max_tokens,
     system: p.cacheSystem ? [{ type: 'text', text: p.system, cache_control: { type: 'ephemeral' } }] : p.system,
     messages: p.messages,
+    output_config: { effort: p.effort },
   })
   const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('')
   const u = res.usage
@@ -79,7 +87,8 @@ export async function callClaude(env: Env, req: ClaudeRequest, deps: ClaudeDeps 
       model: req.tier === 'large' ? env.MODEL_LARGE : env.MODEL_SMALL,
       system: req.system,
       messages: req.messages,
-      max_tokens: req.maxTokens,
+      max_tokens: Math.max(req.maxTokens, MIN_MAX_TOKENS),
+      effort: req.effort ?? (req.tier === 'small' ? 'low' : 'medium'),
       cacheSystem: req.cacheSystem ?? false,
     })
   } catch (e) {
@@ -91,6 +100,8 @@ export async function callClaude(env: Env, req: ClaudeRequest, deps: ClaudeDeps 
   await recordUsage(env.DB, {
     month, tier: req.tier, purpose: req.purpose, inputTokens: out.inputTokens, outputTokens: out.outputTokens, costUsd,
   })
+  // An empty reply means the model declined or ran out of room; never hand an empty answer to the page.
+  if (!out.text.trim()) throw new AiUnavailableError('empty reply')
   return { text: out.text, costUsd }
 }
 

@@ -103,7 +103,7 @@ async function reply(env: Env, conv: Conversation & { messages: Message[] }): Pr
   const context = await buildContext(env.DB, { query: his || conv.openingQuestion })
   const system = [INTERVIEWER, conv.noPushback ? NO_PUSHBACK_NOTE : '', context].filter(Boolean).join('\n\n')
   const { text } = await callClaude(env, {
-    tier: 'large', purpose: 'interview', system, cacheSystem: true, maxTokens: 300,
+    tier: 'large', purpose: 'interview', system, cacheSystem: true, maxTokens: 2048, effort: 'low',
     messages: toChat(conv.messages),
   })
   return text.trim()

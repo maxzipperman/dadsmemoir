@@ -33,7 +33,7 @@ storyRoutes.post('/conversations/:id/finish', async (c) => {
   if (answers.length > 0) {
     try {
       const out = await callClaudeJson(c.env, {
-        tier: 'large', purpose: 'story_assembly', system: STORY_ASSEMBLY, maxTokens: 4000,
+        tier: 'large', purpose: 'story_assembly', system: STORY_ASSEMBLY, maxTokens: 10000,
         messages: [{
           role: 'user',
           content: `Questions he was answering (for context only, not his words):\n${questions.map((q) => `- ${q}`).join('\n')}\n\nHis answers, in order:\n${answers.map((a, i) => `[${i + 1}] ${a}`).join('\n\n')}`,
