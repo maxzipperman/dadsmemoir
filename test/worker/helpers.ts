@@ -27,3 +27,27 @@ export async function authedCall(path: string, init: RequestInit = {}, envOverri
 export const json = (body: unknown): RequestInit => ({
   method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' },
 })
+
+/** Wraps D1 so any statement binding more than 100 values fails, as production D1 does. */
+export function strictD1(db: D1Database): D1Database {
+  const wrapStmt = (stmt: D1PreparedStatement): D1PreparedStatement =>
+    new Proxy(stmt, {
+      get(target, prop, recv) {
+        if (prop === 'bind') {
+          return (...args: unknown[]) => {
+            if (args.length > 100) throw new Error(`D1_ERROR: too many SQL variables (${args.length})`)
+            return wrapStmt(target.bind(...args))
+          }
+        }
+        const v = Reflect.get(target, prop, recv)
+        return typeof v === 'function' ? v.bind(target) : v
+      },
+    })
+  return new Proxy(db, {
+    get(target, prop, recv) {
+      if (prop === 'prepare') return (sql: string) => wrapStmt(target.prepare(sql))
+      const v = Reflect.get(target, prop, recv)
+      return typeof v === 'function' ? v.bind(target) : v
+    },
+  })
+}

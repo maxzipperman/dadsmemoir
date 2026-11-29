@@ -118,7 +118,7 @@ export interface RemovedItem {
 }
 
 export interface RecentItem {
-  kind: 'article' | 'story' | 'chapter'
+  kind: 'article' | 'story' | 'chapter' | 'conversation'
   id: string
   title: string
   note: string

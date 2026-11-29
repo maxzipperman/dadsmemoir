@@ -16,7 +16,10 @@ export async function getPrompt(db: D1Database, id: number): Promise<Prompt | nu
 }
 
 export async function randomPrompt(db: D1Database, excludeIds: number[]): Promise<Prompt | null> {
-  const ex = excludeIds.length ? `WHERE id NOT IN (${excludeIds.map(() => '?').join(',')})` : ''
-  const r = await db.prepare(`SELECT * FROM prompts ${ex} ORDER BY RANDOM() LIMIT 1`).bind(...excludeIds).first()
+  // One JSON parameter instead of one per id keeps us under D1's 100-variable limit.
+  const r = await db
+    .prepare('SELECT * FROM prompts WHERE id NOT IN (SELECT value FROM json_each(?)) ORDER BY RANDOM() LIMIT 1')
+    .bind(JSON.stringify(excludeIds))
+    .first()
   return r ? toPrompt(r) : null
 }

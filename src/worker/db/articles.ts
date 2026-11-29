@@ -32,7 +32,7 @@ export async function findArticleByUrlKey(db: D1Database, key: string): Promise<
 
 export async function listArticles(
   db: D1Database,
-  opts: { themeId?: string; ids?: string[]; limit: number; offset: number },
+  opts: { themeId?: string; ftsQuery?: string; limit: number; offset: number },
 ): Promise<ArticleListItem[]> {
   const where = ['a.deleted_at IS NULL']
   const binds: unknown[] = []
@@ -40,10 +40,12 @@ export async function listArticles(
     where.push(`a.id IN (SELECT item_id FROM item_themes WHERE item_kind = 'article' AND theme_id = ?)`)
     binds.push(opts.themeId)
   }
-  if (opts.ids) {
-    if (opts.ids.length === 0) return []
-    where.push(`a.id IN (${opts.ids.map(() => '?').join(',')})`)
-    binds.push(...opts.ids)
+  if (opts.ftsQuery) {
+    where.push(`a.id IN (
+      SELECT item_id FROM search_index WHERE search_index MATCH ? AND kind = 'article'
+      UNION SELECT cm.article_id FROM search_index s JOIN comments cm ON cm.id = s.item_id
+        WHERE search_index MATCH ? AND s.kind = 'comment' AND cm.deleted_at IS NULL)`)
+    binds.push(opts.ftsQuery, opts.ftsQuery)
   }
   const { results } = await db
     .prepare(`SELECT a.id, a.title, a.site_name, a.created_at, a.summary,

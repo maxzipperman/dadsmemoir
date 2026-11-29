@@ -69,15 +69,26 @@ export function budgetUsd(env: Env): number {
   return num(env.MONTHLY_BUDGET_USD, 20)
 }
 
-function prices(env: Env, tier: Tier) {
-  return tier === 'large'
-    ? { input: num(env.PRICE_LARGE_IN, 0), output: num(env.PRICE_LARGE_OUT, 0) }
-    : { input: num(env.PRICE_SMALL_IN, 0), output: num(env.PRICE_SMALL_OUT, 0) }
+const price = (v: string | undefined): number | null => {
+  const n = Number(v)
+  return v !== undefined && v.trim() !== '' && Number.isFinite(n) && n > 0 ? n : null
+}
+
+function prices(env: Env, tier: Tier): { input: number; output: number } | null {
+  const input = price(tier === 'large' ? env.PRICE_LARGE_IN : env.PRICE_SMALL_IN)
+  const output = price(tier === 'large' ? env.PRICE_LARGE_OUT : env.PRICE_SMALL_OUT)
+  return input !== null && output !== null ? { input, output } : null
 }
 
 export async function callClaude(env: Env, req: ClaudeRequest, deps: ClaudeDeps = {}): Promise<{ text: string; costUsd: number }> {
   const now = (deps.now ?? aiDefaults.now ?? (() => new Date()))()
   const month = monthKey(now)
+  const p = prices(env, req.tier)
+  if (!p) {
+    // Without prices the meter can't count, so the budget can't be enforced. Rest rather than spend blindly.
+    console.error(`PRICE_${req.tier.toUpperCase()}_IN / _OUT are missing or not numbers; the writing helper is switched off until they are set.`)
+    throw new BudgetExhaustedError('prices not configured')
+  }
   if ((await monthSpend(env.DB, month)) >= budgetUsd(env)) throw new BudgetExhaustedError('monthly budget reached')
   const transport = deps.transport ?? aiDefaults.transport ?? anthropicTransport
   let out: Awaited<ReturnType<Transport>>
@@ -95,7 +106,6 @@ export async function callClaude(env: Env, req: ClaudeRequest, deps: ClaudeDeps 
     console.error('claude call failed', req.purpose, e)
     throw new AiUnavailableError(e instanceof Error ? e.message : 'unavailable')
   }
-  const p = prices(env, req.tier)
   const costUsd = (out.inputTokens / 1e6) * p.input + (out.outputTokens / 1e6) * p.output
   await recordUsage(env.DB, {
     month, tier: req.tier, purpose: req.purpose, inputTokens: out.inputTokens, outputTokens: out.outputTokens, costUsd,

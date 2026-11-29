@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useSpeech } from './useSpeech'
 
 export function VoiceInput({ value, onChange, label, rows = 6, autoFocus }: {
@@ -11,6 +11,8 @@ export function VoiceInput({ value, onChange, label, rows = 6, autoFocus }: {
   const id = useId()
   const speech = useSpeech()
   const [interim, setInterim] = useState('')
+  const latest = useRef(value)
+  latest.current = value
 
   function toggle() {
     if (speech.listening) {
@@ -18,10 +20,11 @@ export function VoiceInput({ value, onChange, label, rows = 6, autoFocus }: {
       setInterim('')
       return
     }
-    let current = value
     speech.start((text) => {
-      current = current ? `${current.replace(/\s+$/, '')} ${text}` : text
-      onChange(current)
+      const cur = latest.current
+      const next = cur ? `${cur.replace(/\s+$/, '')} ${text}` : text
+      latest.current = next
+      onChange(next)
       setInterim('')
     }, setInterim)
   }

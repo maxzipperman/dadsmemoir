@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { Page } from '../ui/Page'
 import { ReadAloud } from '../ui/ReadAloud'
 import { VoiceInput } from '../ui/VoiceInput'
+import { useLocalDraft } from '../ui/useLocalDraft'
 import { niceDate, shortDate } from '../ui/dates'
 
 export function ArticlePage() {
@@ -20,6 +21,7 @@ export function ArticlePage() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(false)
   const [confirm, setConfirm] = useState<{ kind: 'article' | 'comment'; id: string } | null>(null)
+  const clearDraft = useLocalDraft(id ? `thought:${id}` : null, draft, setDraft)
 
   useEffect(() => {
     apiGet<{ article: Article; comments: Comment[]; themes: Theme[] }>(`/api/articles/${id}`).then(
@@ -36,6 +38,7 @@ export function ArticlePage() {
       const { comment } = await apiPost<{ comment: Comment }>(`/api/articles/${id}/comments`, { text: draft })
       setComments((c) => [...c, comment])
       setDraft('')
+      clearDraft()
     } catch {
       setSaveError(true)
     } finally {

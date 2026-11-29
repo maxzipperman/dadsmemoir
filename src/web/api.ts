@@ -14,6 +14,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (body !== undefined) {
     init.body = JSON.stringify(body)
     ;(init.headers as Record<string, string>)['Content-Type'] = 'application/json'
+    // Lets a save finish even if the page is closing (browsers cap keepalive bodies at 64KB).
+    if (method !== 'GET' && init.body.length < 60000) init.keepalive = true
   }
   const res = await fetch(path, init)
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>

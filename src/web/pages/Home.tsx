@@ -10,7 +10,8 @@ function greeting(d = new Date()) {
   return h < 12 ? 'Good morning.' : h < 17 ? 'Good afternoon.' : 'Good evening.'
 }
 
-const recentHref = (r: RecentItem) => (r.kind === 'article' ? `/articles/${r.id}` : r.kind === 'story' ? `/stories/${r.id}` : `/chapters/${r.id}`)
+const recentHref = (r: RecentItem) =>
+  r.kind === 'article' ? `/articles/${r.id}` : r.kind === 'story' ? `/stories/${r.id}` : r.kind === 'conversation' ? '/story' : `/chapters/${r.id}`
 
 export function Home() {
   const [recent, setRecent] = useState<RecentItem[]>([])

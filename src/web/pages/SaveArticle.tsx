@@ -4,12 +4,14 @@ import { apiPost } from '../api'
 import { BOOKMARKLET_HREF } from '../generated/bookmarklet'
 import { Page } from '../ui/Page'
 import { VoiceInput } from '../ui/VoiceInput'
+import { useLocalDraft } from '../ui/useLocalDraft'
 
 export function SaveArticle() {
   const [url, setUrl] = useState('')
   const [reaction, setReaction] = useState('')
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'duplicate' | 'error' | 'bad'>('idle')
   const [articleId, setArticleId] = useState<string | null>(null)
+  const clearDraft = useLocalDraft('save-reaction', reaction, setReaction)
 
   async function save() {
     const u = url.trim()
@@ -21,6 +23,7 @@ export function SaveArticle() {
       setState(res.duplicate ? 'duplicate' : 'saved')
       setUrl('')
       setReaction('')
+      clearDraft()
     } catch {
       setState('error')
     }

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router'
 import type { PagePayload } from '../../bookmarklet/bookmarklet'
 import { apiPost } from '../api'
 import { VoiceInput } from '../ui/VoiceInput'
+import { useLocalDraft } from '../ui/useLocalDraft'
 
 type Stage = 'waiting' | 'ready' | 'saving' | 'saved' | 'error'
 
@@ -15,6 +16,7 @@ export function Capture() {
   const [reaction, setReaction] = useState('')
   const [duplicate, setDuplicate] = useState(false)
   const gotPage = useRef(false)
+  const clearDraft = useLocalDraft(page?.url ? `capture:${page.url}` : null, reaction, setReaction)
 
   useEffect(() => {
     const opener = window.opener as Window | null
@@ -48,6 +50,7 @@ export function Capture() {
     try {
       const res = await apiPost<{ duplicate: boolean }>('/api/articles/capture', { ...page, reaction })
       setDuplicate(res.duplicate)
+      clearDraft()
       setStage('saved')
       setTimeout(() => window.close(), res.duplicate ? 3500 : 2000)
     } catch {

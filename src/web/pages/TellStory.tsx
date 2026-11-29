@@ -5,6 +5,8 @@ import { Page } from '../ui/Page'
 import { ReadAloud } from '../ui/ReadAloud'
 import { VoiceInput } from '../ui/VoiceInput'
 import { useSpeech } from '../ui/useSpeech'
+import { useLocalDraft } from '../ui/useLocalDraft'
+import { apiGet } from '../api'
 
 type Line = { role: 'partner' | 'him'; text: string }
 const SILENCE_MS = 4000
@@ -26,23 +28,44 @@ export function TellStory() {
   const [finishing, setFinishing] = useState(false)
   const [finishError, setFinishError] = useState(false)
   const [startError, setStartError] = useState(false)
+  const [resumed, setResumed] = useState(false)
+  const [notConnected, setNotConnected] = useState(false)
+  const clearDraft = useLocalDraft(convId ? `answer:${convId}` : null, draft, setDraft)
 
   const heardRef = useRef('')
   const silenceTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const talkRef = useRef(false)
   const started = useRef(false)
 
-  useEffect(() => {
-    if (started.current) return
-    started.current = true
+  const startNew = useCallback(() => {
     const body: Record<string, unknown> = {}
     if (params.get('article')) body.articleId = params.get('article')
     if (params.get('prompt')) body.promptId = Number(params.get('prompt'))
-    apiPost<{ conversation: { id: string }; question: string }>('/api/conversations', body).then(
+    setResumed(false)
+    setResting(false)
+    setUnavailable(false)
+    return apiPost<{ conversation: { id: string }; question: string }>('/api/conversations', body).then(
       (d) => { setConvId(d.conversation.id); setLines([{ role: 'partner', text: d.question }]) },
       () => setStartError(true),
     )
   }, [params])
+
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    if (params.get('article') || params.get('prompt')) { void startNew(); return }
+    // Pick up a conversation he left without finishing, so nothing he said gets stranded.
+    apiGet<{ conversation: { id: string; messages: Line[] } | null }>('/api/conversations/unfinished').then(
+      (d) => {
+        if (d.conversation?.id) {
+          setConvId(d.conversation.id)
+          setLines(d.conversation.messages.map((m) => ({ role: m.role, text: m.text })))
+          setResumed(true)
+        } else void startNew()
+      },
+      () => void startNew(),
+    )
+  }, [params, startNew])
 
   const lastQuestion = [...lines].reverse().find((l) => l.role === 'partner')?.text ?? ''
 
@@ -71,32 +94,46 @@ export function TellStory() {
     )
   }, [speech])
 
-  async function requestReply(text: string | null): Promise<string | null> {
-    if (!convId) return null
+  /** 'saved' means the server has his words, even if the helper didn't answer. */
+  async function requestReply(text: string | null): Promise<{ reply: string | null; saved: boolean }> {
+    if (!convId) return { reply: null, saved: false }
     setBusy(true)
     setUnavailable(false)
+    setNotConnected(false)
     try {
       const { reply } = await apiPost<{ reply: string }>(`/api/conversations/${convId}/answer`, text ? { text } : {})
       setLines((l) => [...l, { role: 'partner', text: reply }])
-      return reply
+      return { reply, saved: true }
     } catch (e) {
-      if (e instanceof AiRestingError) setResting(true)
-      else setUnavailable(true)
-      return null
+      if (e instanceof AiRestingError) { setResting(true); return { reply: null, saved: true } }
+      if (e instanceof AiUnavailableError) { setUnavailable(true); return { reply: null, saved: true } }
+      setNotConnected(true)
+      return { reply: null, saved: false }
     } finally {
       setBusy(false)
     }
   }
 
-  async function sendText(text: string) {
+  async function sendText(text: string): Promise<boolean> {
     const t = text.trim()
-    if (!t || !convId) return
+    if (!t || !convId) return false
     setLines((l) => [...l, { role: 'him', text: t }])
-    const reply = await requestReply(t)
+    const { reply, saved } = await requestReply(t)
+    if (!saved) {
+      // Never reached the server: take it back out of the conversation and put it back in his box.
+      setLines((l) => {
+        const i = l.map((x) => x.role === 'him' && x.text === t).lastIndexOf(true)
+        return i >= 0 ? [...l.slice(0, i), ...l.slice(i + 1)] : l
+      })
+      setDraft((d) => (d.trim() ? `${t}\n${d}` : t))
+      return false
+    }
+    clearDraft()
     if (talkRef.current && reply) {
       await speech.speak(reply)
       if (talkRef.current) listen()
     }
+    return true
   }
 
   async function sendHeard() {
@@ -152,8 +189,9 @@ export function TellStory() {
     setFinishError(false)
     try {
       if (draft.trim()) {
-        await sendText(draft)
+        const t = draft
         setDraft('')
+        if (!(await sendText(t))) return
       }
       const { story } = await apiPost<{ story: { id: string } }>(`/api/conversations/${convId}/finish`)
       nav(`/stories/${story.id}`)
@@ -180,6 +218,17 @@ export function TellStory() {
       </div>
       {lastQuestion && !talkMode && <ReadAloud text={lastQuestion} />}
 
+      {resumed && (
+        <div className="space-y-3 rounded-xl bg-white p-4">
+          <p className="text-xl">Welcome back. Here's where you left off.</p>
+          <button type="button" className="link-button" onClick={() => void startNew()}>Start something new instead</button>
+        </div>
+      )}
+      {notConnected && (
+        <p role="alert" className="rounded-xl bg-white p-4 text-xl">
+          Not connected to the internet just now. Your answer is back in the box — press Send again in a moment.
+        </p>
+      )}
       {resting && <p role="status" className="rounded-xl bg-white p-4 text-xl">{RESTING_COPY}</p>}
       {unavailable && (
         <div role="alert" className="space-y-3 rounded-xl bg-white p-4">

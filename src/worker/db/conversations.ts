@@ -57,7 +57,14 @@ export async function setNoPushback(db: D1Database, id: string, on: boolean): Pr
   await db.prepare('UPDATE conversations SET no_pushback = ? WHERE id = ?').bind(on ? 1 : 0, id).run()
 }
 
-export async function usedSeedRefs(db: D1Database, kind: SeedKind): Promise<string[]> {
-  const { results } = await db.prepare('SELECT seed_ref FROM conversations WHERE seed_kind = ? AND seed_ref IS NOT NULL').bind(kind).all()
-  return results.map((r: Row) => r.seed_ref)
+/** The newest conversation he answered at least once but never finished, from the last 60 days. */
+export async function latestUnfinishedConversation(db: D1Database): Promise<(Conversation & { messages: Message[] }) | null> {
+  const since = new Date(Date.now() - 60 * 86400000).toISOString()
+  const r = await db
+    .prepare(`SELECT c.id FROM conversations c WHERE c.story_id IS NULL AND c.created_at > ?
+              AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.role = 'him')
+              ORDER BY c.created_at DESC, c.rowid DESC LIMIT 1`)
+    .bind(since)
+    .first<{ id: string }>()
+  return r ? getConversation(db, r.id) : null
 }

@@ -54,9 +54,9 @@ describe('auth', () => {
     expect(await (await call('/api/me')).json()).toEqual({ signedIn: false })
   })
 
-  it('limits code emails to 5 per hour', async () => {
+  it('limits code emails to 10 per hour in total', async () => {
     const mail = fakeEmail()
-    for (let i = 0; i < 5; i++) expect((await call('/api/auth/send-code', { method: 'POST' }, { EMAIL: mail.binding })).status).toBe(200)
+    for (let i = 0; i < 10; i++) expect((await call('/api/auth/send-code', { method: 'POST' }, { EMAIL: mail.binding })).status).toBe(200)
     expect((await call('/api/auth/send-code', { method: 'POST' }, { EMAIL: mail.binding })).status).toBe(429)
   })
 })

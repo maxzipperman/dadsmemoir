@@ -37,6 +37,7 @@ export function useAutosave(
     return d !== null && d !== value ? d : null
   })
   const first = useRef(true)
+  const pending = useRef(false)
   const latest = useRef(value)
   const saveRef = useRef(save)
   saveRef.current = save
@@ -48,7 +49,9 @@ export function useAutosave(
       return
     }
     writeDraft(key, value)
+    pending.current = true
     const t = setTimeout(async () => {
+      pending.current = false
       setStatus('saving')
       try {
         await saveRef.current(value)
@@ -60,6 +63,18 @@ export function useAutosave(
     }, delay)
     return () => clearTimeout(t)
   }, [key, value, delay])
+
+  // Leaving the page or closing the editor before the delay: save right away.
+  useEffect(() => {
+    const flush = () => {
+      if (!pending.current) return
+      pending.current = false
+      const v = latest.current
+      saveRef.current(v).then(() => { if (latest.current === v) clearDraft(key) }, () => {})
+    }
+    window.addEventListener('pagehide', flush)
+    return () => { window.removeEventListener('pagehide', flush); flush() }
+  }, [key])
 
   // Retry when the browser comes back online.
   useEffect(() => {

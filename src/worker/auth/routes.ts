@@ -18,7 +18,7 @@ const emailHtml = (code: string) =>
 authRoutes.post('/auth/send-code', async (c) => {
   let code: string
   try {
-    code = await issueCode(c.env.DB)
+    code = await issueCode(c.env.DB, new Date(), c.req.header('CF-Connecting-IP') ?? null)
   } catch (e) {
     if (e instanceof RateLimitedError) return c.json({ error: 'too_many' }, 429)
     throw e

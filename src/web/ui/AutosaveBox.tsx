@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { STATUS_COPY, useAutosave } from './useAutosave'
 import { useSpeech } from './useSpeech'
 
@@ -13,6 +13,8 @@ export function AutosaveBox({ storageKey, initial, save, label, rows = 6, classN
 }) {
   const id = useId()
   const [value, setValue] = useState(initial)
+  const latest = useRef(value)
+  latest.current = value
   const { status, restored } = useAutosave(storageKey, value, save)
   const speech = useSpeech()
   useEffect(() => {
@@ -22,8 +24,12 @@ export function AutosaveBox({ storageKey, initial, save, label, rows = 6, classN
 
   function talk() {
     if (speech.listening) return speech.stop()
-    let current = value
-    speech.start((t) => { current = current ? `${current.replace(/\s+$/, '')} ${t}` : t; setValue(current) })
+    speech.start((t) => {
+      const cur = latest.current
+      const next = cur ? `${cur.replace(/\s+$/, '')} ${t}` : t
+      latest.current = next
+      setValue(next)
+    })
   }
 
   return (

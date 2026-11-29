@@ -8,6 +8,7 @@ import { restoreChapter } from '../db/chapters'
 import { listRecentlyRemoved } from '../db/removed'
 import { indexItem } from '../db/search'
 import { indexArticle } from './articles'
+import { latestUnfinishedConversation } from '../db/conversations'
 import { monthSpend } from '../db/usage'
 import { budgetUsd, monthKey } from '../ai/client'
 
@@ -39,7 +40,12 @@ accountRoutes.get('/recent', async (c) => {
     else note = `chapter, changed ${whenText(r.updated_at)}`
     return { kind: r.kind, id: r.id, title: r.title || 'Untitled', note }
   })
-  return c.json({ items })
+  const open = await latestUnfinishedConversation(db)
+  if (open) {
+    const firstQ = open.messages.find((m) => m.role === 'partner')?.text ?? 'Your conversation'
+    items.unshift({ kind: 'conversation', id: open.id, title: firstQ.length > 70 ? `${firstQ.slice(0, 70)}…` : firstQ, note: 'a conversation you can finish' })
+  }
+  return c.json({ items: items.slice(0, 3) })
 })
 
 accountRoutes.get('/removed', async (c) => c.json({ items: await listRecentlyRemoved(c.env.DB) }))

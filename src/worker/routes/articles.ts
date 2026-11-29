@@ -3,7 +3,7 @@ import type { AppBindings, Env } from '../env'
 import type { Article } from '../../shared/types'
 import { createArticle, findArticleByUrlKey, getArticle, listArticles, softDeleteArticle, touchArticle } from '../db/articles'
 import { addComment, getComment, listComments, softDeleteComment, updateComment } from '../db/comments'
-import { indexItem, removeFromIndex, searchItems } from '../db/search'
+import { indexItem, removeFromIndex, toFtsQuery } from '../db/search'
 import { listThemesWithCounts, themesForItem } from '../db/themes'
 import { enrichArticle } from '../ai/enrich'
 import { runInBackground } from '../background'
@@ -125,20 +125,9 @@ articleRoutes.get('/articles', async (c) => {
   const themeId = c.req.query('theme') || undefined
   const q = (c.req.query('q') ?? '').trim()
   const page = Math.max(1, Number(c.req.query('page') ?? 1) || 1)
-  let ids: string[] | undefined
-  if (q) {
-    const hits = await searchItems(c.env.DB, q, 200)
-    const found = new Set<string>()
-    for (const h of hits) {
-      if (h.kind === 'article') found.add(h.itemId)
-      else if (h.kind === 'comment') {
-        const cm = await getComment(c.env.DB, h.itemId)
-        if (cm) found.add(cm.articleId)
-      }
-    }
-    ids = [...found]
-  }
-  const items = await listArticles(c.env.DB, { themeId, ids, limit: PAGE_SIZE + 1, offset: (page - 1) * PAGE_SIZE })
+  const ftsQuery = q ? toFtsQuery(q) : null
+  if (q && !ftsQuery) return c.json({ items: [], hasMore: false, themes: [] })
+  const items = await listArticles(c.env.DB, { themeId, ftsQuery: ftsQuery ?? undefined, limit: PAGE_SIZE + 1, offset: (page - 1) * PAGE_SIZE })
   const themes = (await listThemesWithCounts(c.env.DB))
     .filter((t) => t.articleCount > 0)
     .map((t) => ({ id: t.id, name: t.name, count: t.articleCount }))

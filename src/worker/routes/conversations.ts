@@ -1,10 +1,10 @@
 import { Hono } from 'hono'
 import type { AppBindings, Env } from '../env'
 import type { Conversation, Message, SeedKind } from '../../shared/types'
-import { addMessage, createConversation, getConversation, setNoPushback, usedSeedRefs } from '../db/conversations'
+import { addMessage, createConversation, getConversation, latestUnfinishedConversation, setNoPushback } from '../db/conversations'
 import { getArticle } from '../db/articles'
 import { getProfile } from '../db/profile'
-import { getPrompt, randomPrompt } from '../db/prompts'
+import { getPrompt } from '../db/prompts'
 import { buildContext } from '../ai/context'
 import { aiErrorResponse, callClaude, callClaudeJson, type ChatMessage } from '../ai/client'
 import { INTERVIEWER, NO_PUSHBACK_NOTE, OPENING_QUESTION } from '../ai/instructions'
@@ -12,6 +12,8 @@ import { INTERVIEWER, NO_PUSHBACK_NOTE, OPENING_QUESTION } from '../ai/instructi
 export const conversationRoutes = new Hono<AppBindings>()
 
 type Opening = { kind: SeedKind; ref: string | null; question: string }
+
+const USED_PROMPTS = `SELECT seed_ref FROM conversations WHERE seed_kind = 'prompt' AND seed_ref IS NOT NULL`
 
 const snippet = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).replace(/\s+\S*$/, '')}…` : s)
 
@@ -30,7 +32,6 @@ async function articleOpening(db: D1Database, articleId: string): Promise<Openin
 
 async function promptOpening(db: D1Database, excludeQuestions: string[] = []): Promise<Opening> {
   // Prefer a category he has talked about least.
-  const used = (await usedSeedRefs(db, 'prompt')).map(Number).filter(Number.isFinite)
   const least = await db
     .prepare(`SELECT p.category, COUNT(c.id) AS n FROM prompts p
               LEFT JOIN conversations c ON c.seed_kind = 'prompt' AND c.seed_ref = CAST(p.id AS TEXT)
@@ -38,13 +39,14 @@ async function promptOpening(db: D1Database, excludeQuestions: string[] = []): P
     .first<{ category: string }>()
   let p = least
     ? await db
-        .prepare(`SELECT * FROM prompts WHERE category = ? ${used.length ? `AND id NOT IN (${used.map(() => '?').join(',')})` : ''} ORDER BY RANDOM() LIMIT 1`)
-        .bind(least.category, ...used)
+        .prepare(`SELECT * FROM prompts WHERE category = ? AND CAST(id AS TEXT) NOT IN (${USED_PROMPTS}) ORDER BY RANDOM() LIMIT 1`)
+        .bind(least.category)
         .first<Record<string, any>>()
     : null
   if (!p || excludeQuestions.includes(p.prompt_text)) {
-    const r = await randomPrompt(db, used)
-    p = r ? { id: r.id, prompt_text: r.promptText } : null
+    p = await db
+      .prepare(`SELECT * FROM prompts WHERE CAST(id AS TEXT) NOT IN (${USED_PROMPTS}) ORDER BY RANDOM() LIMIT 1`)
+      .first<Record<string, any>>()
   }
   if (!p) return { kind: 'open', ref: null, question: 'What would you like to tell me about today?' }
   return { kind: 'prompt', ref: String(p.id), question: p.prompt_text }
@@ -66,13 +68,12 @@ async function gapOpening(env: Env): Promise<Opening | null> {
 export async function chooseOpening(env: Env, exclude: string[] = []): Promise<Opening> {
   const db = env.DB
   const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString()
-  const used = await usedSeedRefs(db, 'article')
   const recent = await db
     .prepare(`SELECT a.id FROM comments c JOIN articles a ON a.id = c.article_id
               WHERE c.deleted_at IS NULL AND a.deleted_at IS NULL AND c.created_at > ?
-              ${used.length ? `AND a.id NOT IN (${used.map(() => '?').join(',')})` : ''}
+              AND a.id NOT IN (SELECT seed_ref FROM conversations WHERE seed_kind = 'article' AND seed_ref IS NOT NULL)
               ORDER BY c.created_at DESC LIMIT 1`)
-    .bind(weekAgo, ...used)
+    .bind(weekAgo)
     .first<{ id: string }>()
   if (recent) {
     const o = await articleOpening(db, recent.id)
@@ -120,6 +121,10 @@ conversationRoutes.post('/conversations', async (c) => {
   opening ??= await chooseOpening(c.env)
   const conversation = await createConversation(c.env.DB, { kind: opening.kind, ref: opening.ref, openingQuestion: opening.question })
   return c.json({ conversation, question: opening.question })
+})
+
+conversationRoutes.get('/conversations/unfinished', async (c) => {
+  return c.json({ conversation: await latestUnfinishedConversation(c.env.DB) })
 })
 
 conversationRoutes.get('/conversations/:id', async (c) => {
