@@ -1,3 +1,36 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Route, Routes } from 'react-router'
+import { apiGet, signedOutEvent } from './api'
+import { Home } from './pages/Home'
+import { SignIn } from './pages/SignIn'
+import { Page } from './ui/Page'
+
+function NotFound() {
+  return <Page title="This page isn't here"><p>Use the Home link to go back.</p></Page>
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  )
+}
+
 export function App() {
-  return <main className="mx-auto max-w-[760px] p-6"><h1 className="text-3xl">My Book</h1></main>
+  const [signedIn, setSignedIn] = useState<boolean | null>(null)
+  const check = useCallback(() => {
+    apiGet<{ signedIn: boolean }>('/api/me').then((d) => setSignedIn(d.signedIn), () => setSignedIn(false))
+  }, [])
+  useEffect(() => {
+    check()
+    const onOut = () => setSignedIn(false)
+    window.addEventListener(signedOutEvent, onOut)
+    return () => window.removeEventListener(signedOutEvent, onOut)
+  }, [check])
+
+  if (signedIn === null) return <div className="p-10 text-2xl">Opening your book…</div>
+  if (!signedIn) return <Page home={false}><SignIn onSignedIn={() => setSignedIn(true)} /></Page>
+  return <AppRoutes />
 }
