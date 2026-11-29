@@ -6,6 +6,7 @@ import { Capture } from './pages/Capture'
 import { SaveArticle } from './pages/SaveArticle'
 import { Articles } from './pages/Articles'
 import { ArticlePage } from './pages/Article'
+import { TellStory } from './pages/TellStory'
 import { SignIn } from './pages/SignIn'
 import { Page } from './ui/Page'
 
@@ -21,6 +22,7 @@ export function AppRoutes() {
       <Route path="/capture" element={<Capture />} />
       <Route path="/articles" element={<Articles />} />
       <Route path="/articles/:id" element={<ArticlePage />} />
+      <Route path="/story" element={<TellStory />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   )
