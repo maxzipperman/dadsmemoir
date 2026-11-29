@@ -1,0 +1,144 @@
+import Anthropic from '@anthropic-ai/sdk'
+import type { Context } from 'hono'
+import type { Env } from '../env'
+import { monthSpend, recordUsage } from '../db/usage'
+
+export type Tier = 'large' | 'small'
+export type ChatMessage = { role: 'user' | 'assistant'; content: string }
+
+export type Transport = (params: {
+  apiKey: string
+  model: string
+  system: string
+  messages: ChatMessage[]
+  max_tokens: number
+  cacheSystem: boolean
+}) => Promise<{ text: string; inputTokens: number; outputTokens: number }>
+
+export class BudgetExhaustedError extends Error {}
+export class AiUnavailableError extends Error {}
+
+export interface ClaudeRequest {
+  tier: Tier
+  purpose: string
+  system: string
+  messages: ChatMessage[]
+  maxTokens: number
+  cacheSystem?: boolean
+}
+
+export interface ClaudeDeps {
+  transport?: Transport
+  now?: () => Date
+}
+
+export const anthropicTransport: Transport = async (p) => {
+  const client = new Anthropic({ apiKey: p.apiKey })
+  const res = await client.messages.create({
+    model: p.model,
+    max_tokens: p.max_tokens,
+    system: p.cacheSystem ? [{ type: 'text', text: p.system, cache_control: { type: 'ephemeral' } }] : p.system,
+    messages: p.messages,
+  })
+  const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('')
+  const u = res.usage
+  // Cache writes cost more than plain input and cache reads less; counting both generously keeps the meter on the safe side.
+  const inputTokens = u.input_tokens + Math.ceil((u.cache_creation_input_tokens ?? 0) * 1.25) + (u.cache_read_input_tokens ?? 0)
+  return { text, inputTokens, outputTokens: u.output_tokens }
+}
+
+export const monthKey = (d: Date) => d.toISOString().slice(0, 7)
+
+const num = (v: string | undefined, fallback: number) => {
+  const n = Number(v)
+  return v !== undefined && v !== '' && Number.isFinite(n) ? n : fallback
+}
+
+export function budgetUsd(env: Env): number {
+  return num(env.MONTHLY_BUDGET_USD, 20)
+}
+
+function prices(env: Env, tier: Tier) {
+  return tier === 'large'
+    ? { input: num(env.PRICE_LARGE_IN, 0), output: num(env.PRICE_LARGE_OUT, 0) }
+    : { input: num(env.PRICE_SMALL_IN, 0), output: num(env.PRICE_SMALL_OUT, 0) }
+}
+
+export async function callClaude(env: Env, req: ClaudeRequest, deps: ClaudeDeps = {}): Promise<{ text: string; costUsd: number }> {
+  const now = (deps.now ?? (() => new Date()))()
+  const month = monthKey(now)
+  if ((await monthSpend(env.DB, month)) >= budgetUsd(env)) throw new BudgetExhaustedError('monthly budget reached')
+  const transport = deps.transport ?? anthropicTransport
+  let out: Awaited<ReturnType<Transport>>
+  try {
+    out = await transport({
+      apiKey: env.ANTHROPIC_API_KEY,
+      model: req.tier === 'large' ? env.MODEL_LARGE : env.MODEL_SMALL,
+      system: req.system,
+      messages: req.messages,
+      max_tokens: req.maxTokens,
+      cacheSystem: req.cacheSystem ?? false,
+    })
+  } catch (e) {
+    console.error('claude call failed', req.purpose, e)
+    throw new AiUnavailableError(e instanceof Error ? e.message : 'unavailable')
+  }
+  const p = prices(env, req.tier)
+  const costUsd = (out.inputTokens / 1e6) * p.input + (out.outputTokens / 1e6) * p.output
+  await recordUsage(env.DB, {
+    month, tier: req.tier, purpose: req.purpose, inputTokens: out.inputTokens, outputTokens: out.outputTokens, costUsd,
+  })
+  return { text: out.text, costUsd }
+}
+
+/** Pulls the first balanced {...} object out of a reply. */
+export function extractJsonObject(text: string): unknown {
+  const start = text.indexOf('{')
+  if (start < 0) return undefined
+  let depth = 0
+  let inStr = false
+  let esc = false
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i]
+    if (inStr) {
+      if (esc) esc = false
+      else if (ch === '\\') esc = true
+      else if (ch === '"') inStr = false
+      continue
+    }
+    if (ch === '"') inStr = true
+    else if (ch === '{') depth++
+    else if (ch === '}' && --depth === 0) {
+      try { return JSON.parse(text.slice(start, i + 1)) } catch { return undefined }
+    }
+  }
+  return undefined
+}
+
+export async function callClaudeJson<T>(
+  env: Env,
+  req: ClaudeRequest,
+  validate: (x: unknown) => x is T,
+  deps: ClaudeDeps = {},
+): Promise<T> {
+  const first = await callClaude(env, req, deps)
+  const parsed = extractJsonObject(first.text)
+  if (validate(parsed)) return parsed
+  const retry = await callClaude(env, {
+    ...req,
+    messages: [
+      ...req.messages,
+      { role: 'assistant', content: first.text || '(no reply)' },
+      { role: 'user', content: 'Please reply with only the JSON object, exactly in the format asked.' },
+    ],
+  }, deps)
+  const again = extractJsonObject(retry.text)
+  if (validate(again)) return again
+  throw new AiUnavailableError('could not read the helper reply')
+}
+
+export function aiErrorResponse(c: Context, err: unknown) {
+  if (err instanceof BudgetExhaustedError) return c.json({ error: 'ai_resting' }, 503)
+  if (err instanceof AiUnavailableError) return c.json({ error: 'ai_unavailable' }, 502)
+  throw err
+}
