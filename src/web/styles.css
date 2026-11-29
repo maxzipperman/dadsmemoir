@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #1f2a44;
+  --color-cream: #fbf6ec;
+  --color-ink: #1b1b1b;
+  --color-accent: #b5541c;
+  --color-muted: #5a5a5a;
+  --font-serif: Georgia, "Times New Roman", serif;
+}
+
+html { font-size: 22px; }
+body { background: var(--color-cream); color: var(--color-ink); font-family: var(--font-serif); line-height: 1.55; }
+:focus-visible { outline: 4px solid var(--color-accent); outline-offset: 3px; }
