@@ -7,6 +7,7 @@ import { SaveArticle } from './pages/SaveArticle'
 import { Articles } from './pages/Articles'
 import { ArticlePage } from './pages/Article'
 import { TellStory } from './pages/TellStory'
+import { StoryPage, Stories } from './pages/Story'
 import { SignIn } from './pages/SignIn'
 import { Page } from './ui/Page'
 
@@ -23,6 +24,8 @@ export function AppRoutes() {
       <Route path="/articles" element={<Articles />} />
       <Route path="/articles/:id" element={<ArticlePage />} />
       <Route path="/story" element={<TellStory />} />
+      <Route path="/stories" element={<Stories />} />
+      <Route path="/stories/:id" element={<StoryPage />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   )

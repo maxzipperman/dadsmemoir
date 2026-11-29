@@ -3,7 +3,9 @@ import { getArticle, setArticleSummary } from '../db/articles'
 import { listComments } from '../db/comments'
 import { linkItemToTheme, listThemeNames, upsertThemeByName } from '../db/themes'
 import { callClaudeJson, type ClaudeDeps } from './client'
-import { ARTICLE_ENRICH } from './instructions'
+import { ARTICLE_ENRICH, PROFILE_UPDATE, STORY_ENRICH } from './instructions'
+import { getStory } from '../db/stories'
+import { getProfile, setProfile } from '../db/profile'
 
 type ArticleEnrichment = { summary: string; themes: string[] }
 
@@ -42,5 +44,40 @@ export async function enrichArticle(env: Env, articleId: string, deps: ClaudeDep
     await linkThemes(env, 'article', articleId, out.themes)
   } catch (e) {
     console.warn('enrichArticle skipped', articleId, e instanceof Error ? e.message : e)
+  }
+}
+
+const isThemes = (x: unknown): x is { themes: string[] } =>
+  !!x && Array.isArray((x as any).themes) && (x as any).themes.every((t: unknown) => typeof t === 'string')
+
+/** Best-effort: files a finished story under topics. Never throws. */
+export async function enrichStory(env: Env, storyId: string, deps: ClaudeDeps = {}): Promise<void> {
+  try {
+    const story = await getStory(env.DB, storyId)
+    if (!story) return
+    const existing = await listThemeNames(env.DB)
+    const out = await callClaudeJson(env, {
+      tier: 'small', purpose: 'story_enrich', system: STORY_ENRICH, maxTokens: 200,
+      messages: [{ role: 'user', content: `Title: ${story.title}\n\nStory:\n${story.text.slice(0, 12000)}\n\nExisting topic names: ${existing.join('; ') || '(none yet)'}` }],
+    }, isThemes, deps)
+    await linkThemes(env, 'story', storyId, out.themes)
+  } catch (e) {
+    console.warn('enrichStory skipped', storyId, e instanceof Error ? e.message : e)
+  }
+}
+
+/** Best-effort: folds new facts from a finished story into his profile. Never throws. */
+export async function updateProfile(env: Env, storyId: string, deps: ClaudeDeps = {}): Promise<void> {
+  try {
+    const story = await getStory(env.DB, storyId)
+    if (!story) return
+    const current = await getProfile(env.DB)
+    const out = await callClaudeJson(env, {
+      tier: 'small', purpose: 'profile_update', system: PROFILE_UPDATE, maxTokens: 800,
+      messages: [{ role: 'user', content: `Current profile:\n${current || '(empty)'}\n\nNew story "${story.title}":\n${story.text.slice(0, 12000)}` }],
+    }, (x): x is { profile: string } => typeof (x as any)?.profile === 'string' && (x as any).profile.trim().length > 0, deps)
+    await setProfile(env.DB, out.profile.trim().slice(0, 4000))
+  } catch (e) {
+    console.warn('updateProfile skipped', storyId, e instanceof Error ? e.message : e)
   }
 }
