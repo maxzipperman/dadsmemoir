@@ -1,7 +1,7 @@
 # Dad's Book — Design
 
 Date: 2026-11-29
-Status: Draft, awaiting approval
+Status: Draft, awaiting approval (questions answered 2026-11-29)
 
 ## Intent and the why
 
@@ -67,18 +67,30 @@ He has not used the existing app. He is always on his laptop.
 
 ## Constraints
 
+- **His setup:** Mac laptop, Chrome. Design and test for exactly this.
 - **User:** 77 years old, laptop only, low tolerance for friction, has not yet
   tried any version. Large type, high contrast, big click targets, single column,
   very few choices per screen. Plain words on every button.
 - **Hosting:** Cloudflare (Max's call).
 - **AI:** Anthropic's Claude API, pay-as-you-go, called from the server.
-  Max's Claude Team account is his own and is not used. Get a realistic monthly
-  cost estimate before launch.
+  Max's Claude Team account is his own and is not used. **Budget: about $20/month.**
+  Design to stay under it with normal heavy use (daily saving and conversation):
+  don't send the whole library on every call, retrieve relevant material
+  instead, cache stable context, and use a smaller model for background work.
+  Set a hard spend limit in the Anthropic console. If the limit is hit, the
+  site keeps working for saving and writing, and AI features show a plain
+  "resting until next month" message instead of an error.
 - **Facebook:** posts sit behind login, so the server cannot fetch them from a
   URL. Capture must take the text from his open browser page (bookmarklet).
   Ordinary public news URLs can be fetched server-side.
 - **Sign-in:** no passwords. He should essentially stay signed in on his laptop
   forever; re-authentication must be rare and trivial.
+- **Only he has access.** No admin view or second user for Max. So getting back
+  in must be something he can do alone: an emailed code or link to his own
+  address, with sessions lasting about a year. (Claude's call: assumes he has an
+  email he can open on the laptop; to confirm with Max.) Because nobody else can
+  fix his data, backups matter: automatic daily backup of the database, and an
+  "Download everything" button on a simple settings page.
 - **Existing repo:** a Next.js + Supabase + local-Ollama app ("Dad's Memoirs")
   he never used. No data to migrate. Reuse its prompt library
   (`supabase/seed-prompts.sql`, ~16 categories), its AI instructions
@@ -162,10 +174,23 @@ Three big actions, plus a short "pick up where you left off" list. Nothing else.
 - He answers by talking or typing. The partner asks one short, warm follow-up at
   a time, like a good interviewer: specifics, people, places, feelings, "what
   happened next." It refers to things he's said before.
-- The partner's questions can be read aloud (on by default; one button to mute).
+- **Gentle pushback (Max's call).** On his views, the partner sometimes offers a
+  respectful counterpoint ("Some people would say ___. What would you tell
+  them?") to help him sharpen his argument for the book. It is curious, not
+  combative: at most one challenge per topic, it never insists or tries to
+  change his mind, and it backs off if he says "just listen today."
+- **Voice conversation (Max: "maybe ok").** A "Talk with me" mode: the partner
+  speaks its question aloud, listens, notices when he's finished (a pause, or a
+  big "I'm done talking" button), shows what it heard, and replies out loud.
+  Uses Chrome's built-in speech recognition and the Mac's voices so it costs
+  nothing extra. Typing mode is always one click away. Builder may treat this
+  as the last v1 feature to land; if the free voices sound poor, note it as a
+  later upgrade rather than blowing the budget.
 - When he's done ("I'm done for today" button, or naturally), the AI assembles
   his answers into a story **made of his own words**, lightly arranged and
-  joined, and shows it as a draft. He can edit, and it's saved as a story.
+  joined, and shows it as a draft. Allowed edits (Max's call): remove "ums,"
+  repeats and false starts; fix grammar; reorder and join. Not allowed: adding
+  facts, feelings or opinions he didn't express. He can edit, and it's saved as a story.
 - The full conversation transcript is always kept alongside the story.
 
 ### My book
@@ -209,6 +234,15 @@ be added later.
 
 ## Decided
 
+- No deadline; plan all v1 goals as one release (Max). Build order is the
+  builder's, but capture, library and "Tell a story" are the core.
+- Mac + Chrome (Max).
+- ~$20/month AI budget (Max).
+- No access for Max; single user (Max).
+- Partner gives gentle pushback on views (Max).
+- Stories may have grammar fixed and filler removed (Max).
+- Voice conversation mode is welcome (Max, "maybe ok").
+
 - Cloudflare hosting (Max).
 - Approach A: AI built into the site, using the Claude API (Max).
 - Laptop-first; bookmarklet capture (Max confirmed laptop; capture method was
@@ -224,11 +258,12 @@ be added later.
 - Sign-in mechanism, as long as it's passwordless and he effectively stays
   signed in (e.g. Cloudflare Access email PIN with a long session, or an email
   link with a long-lived cookie).
-- Speech-to-text method (browser speech recognition vs. server transcription),
-  as long as it works reliably in his browser on his laptop.
+- Speech details within Chrome's built-in recognition (fallback to server
+  transcription only if Chrome's proves unreliable and the budget allows).
 - Readable-text extraction for captured pages.
 - Which Claude models for which tasks (a larger one for conversation and
   synthesis, a smaller one for summaries and theming), how library context is
-  supplied to the AI, and cost controls. Produce a monthly cost estimate.
+  supplied to the AI, and cost controls within the $20/month budget. Produce a
+  monthly cost estimate before launch.
 - Exact visual design, within: large type, high contrast, warm, single column.
 - Testing approach.
