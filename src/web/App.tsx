@@ -4,6 +4,8 @@ import { apiGet, signedOutEvent } from './api'
 import { Home } from './pages/Home'
 import { Capture } from './pages/Capture'
 import { SaveArticle } from './pages/SaveArticle'
+import { Articles } from './pages/Articles'
+import { ArticlePage } from './pages/Article'
 import { SignIn } from './pages/SignIn'
 import { Page } from './ui/Page'
 
@@ -17,6 +19,8 @@ export function AppRoutes() {
       <Route path="/" element={<Home />} />
       <Route path="/save" element={<SaveArticle />} />
       <Route path="/capture" element={<Capture />} />
+      <Route path="/articles" element={<Articles />} />
+      <Route path="/articles/:id" element={<ArticlePage />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   )

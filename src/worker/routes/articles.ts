@@ -1,9 +1,10 @@
 import { Hono } from 'hono'
 import type { AppBindings, Env } from '../env'
 import type { Article } from '../../shared/types'
-import { createArticle, findArticleByUrlKey, touchArticle } from '../db/articles'
-import { addComment } from '../db/comments'
-import { indexItem } from '../db/search'
+import { createArticle, findArticleByUrlKey, getArticle, listArticles, softDeleteArticle, touchArticle } from '../db/articles'
+import { addComment, getComment, listComments, softDeleteComment, updateComment } from '../db/comments'
+import { indexItem, removeFromIndex, searchItems } from '../db/search'
+import { listThemesWithCounts, themesForItem } from '../db/themes'
 import { enrichArticle } from '../ai/enrich'
 import { runInBackground } from '../background'
 import { capText, decodeFacebookLink, fetchReadable, isFacebookUrl, normalizeUrlKey, sharedByFromTitle } from '../capture/extract'
@@ -116,4 +117,76 @@ articleRoutes.post('/articles/from-url', async (c) => {
   const out = await capture(c.env, { url, reaction: input?.reaction, serverFetch: true })
   if (out.isNew) runInBackground(c, enrichArticle(c.env, out.article.id))
   return c.json({ article: out.article, duplicate: out.duplicate })
+})
+
+const PAGE_SIZE = 20
+
+articleRoutes.get('/articles', async (c) => {
+  const themeId = c.req.query('theme') || undefined
+  const q = (c.req.query('q') ?? '').trim()
+  const page = Math.max(1, Number(c.req.query('page') ?? 1) || 1)
+  let ids: string[] | undefined
+  if (q) {
+    const hits = await searchItems(c.env.DB, q, 200)
+    const found = new Set<string>()
+    for (const h of hits) {
+      if (h.kind === 'article') found.add(h.itemId)
+      else if (h.kind === 'comment') {
+        const cm = await getComment(c.env.DB, h.itemId)
+        if (cm) found.add(cm.articleId)
+      }
+    }
+    ids = [...found]
+  }
+  const items = await listArticles(c.env.DB, { themeId, ids, limit: PAGE_SIZE + 1, offset: (page - 1) * PAGE_SIZE })
+  const themes = (await listThemesWithCounts(c.env.DB))
+    .filter((t) => t.articleCount > 0)
+    .map((t) => ({ id: t.id, name: t.name, count: t.articleCount }))
+  return c.json({ items: items.slice(0, PAGE_SIZE), hasMore: items.length > PAGE_SIZE, themes })
+})
+
+articleRoutes.get('/articles/:id', async (c) => {
+  const article = await getArticle(c.env.DB, c.req.param('id'))
+  if (!article || article.deletedAt) return c.json({ error: 'not_found' }, 404)
+  const [comments, themes] = await Promise.all([
+    listComments(c.env.DB, article.id),
+    themesForItem(c.env.DB, 'article', article.id),
+  ])
+  return c.json({ article, comments, themes })
+})
+
+articleRoutes.post('/articles/:id/comments', async (c) => {
+  const article = await getArticle(c.env.DB, c.req.param('id'))
+  if (!article || article.deletedAt) return c.json({ error: 'not_found' }, 404)
+  const body = await c.req.json<{ text?: string }>().catch(() => ({}) as { text?: string })
+  const text = clean(body.text)
+  if (!text) return c.json({ error: 'empty' }, 400)
+  const comment = await addReaction(c.env, article, text)
+  if ((await themesForItem(c.env.DB, 'article', article.id)).length === 0) runInBackground(c, enrichArticle(c.env, article.id))
+  return c.json({ comment })
+})
+
+articleRoutes.patch('/comments/:id', async (c) => {
+  const comment = await getComment(c.env.DB, c.req.param('id'))
+  if (!comment) return c.json({ error: 'not_found' }, 404)
+  const body = await c.req.json<{ text?: string }>().catch(() => ({}) as { text?: string })
+  if (typeof body.text !== 'string') return c.json({ error: 'bad_request' }, 400)
+  await updateComment(c.env.DB, comment.id, body.text)
+  const article = await getArticle(c.env.DB, comment.articleId)
+  await indexItem(c.env.DB, 'comment', comment.id, article?.title ?? '', body.text)
+  return c.json({ ok: true })
+})
+
+articleRoutes.delete('/articles/:id', async (c) => {
+  const id = c.req.param('id')
+  await softDeleteArticle(c.env.DB, id)
+  await removeFromIndex(c.env.DB, 'article', id)
+  return c.json({ ok: true })
+})
+
+articleRoutes.delete('/comments/:id', async (c) => {
+  const id = c.req.param('id')
+  await softDeleteComment(c.env.DB, id)
+  await removeFromIndex(c.env.DB, 'comment', id)
+  return c.json({ ok: true })
 })
