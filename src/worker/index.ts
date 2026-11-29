@@ -6,6 +6,7 @@ import { articleRoutes } from './routes/articles'
 import { accountRoutes } from './routes/account'
 import { conversationRoutes } from './routes/conversations'
 import { storyRoutes } from './routes/stories'
+import { bookRoutes } from './routes/book'
 
 export const app = new Hono<AppBindings>()
 
@@ -16,6 +17,7 @@ app.route('/api', articleRoutes)
 app.route('/api', accountRoutes)
 app.route('/api', conversationRoutes)
 app.route('/api', storyRoutes)
+app.route('/api', bookRoutes)
 
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))
 

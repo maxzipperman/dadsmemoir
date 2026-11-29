@@ -8,6 +8,8 @@ import { Articles } from './pages/Articles'
 import { ArticlePage } from './pages/Article'
 import { TellStory } from './pages/TellStory'
 import { StoryPage, Stories } from './pages/Story'
+import { MyBook } from './pages/MyBook'
+import { ThemePage } from './pages/Theme'
 import { SignIn } from './pages/SignIn'
 import { Page } from './ui/Page'
 
@@ -26,6 +28,8 @@ export function AppRoutes() {
       <Route path="/story" element={<TellStory />} />
       <Route path="/stories" element={<Stories />} />
       <Route path="/stories/:id" element={<StoryPage />} />
+      <Route path="/book" element={<MyBook />} />
+      <Route path="/book/themes/:id" element={<ThemePage />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   )
