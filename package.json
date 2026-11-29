@@ -11,7 +11,10 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "typecheck": "tsc --noEmit",
-    "db:migrate:local": "wrangler d1 migrations apply dads-book --local"
+    "db:migrate:local": "wrangler d1 migrations apply dads-book --local",
+    "pretest": "npm run build:bookmarklet --silent",
+    "pretypecheck": "npm run build:bookmarklet --silent",
+    "predev": "npm run build:bookmarklet --silent"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router'
 import { apiGet, signedOutEvent } from './api'
 import { Home } from './pages/Home'
+import { Capture } from './pages/Capture'
+import { SaveArticle } from './pages/SaveArticle'
 import { SignIn } from './pages/SignIn'
 import { Page } from './ui/Page'
 
@@ -13,6 +15,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/save" element={<SaveArticle />} />
+      <Route path="/capture" element={<Capture />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   )
