@@ -32,6 +32,9 @@ export interface ClaudeDeps {
   now?: () => Date
 }
 
+/** Test hook: lets integration tests swap the transport used by routes. */
+export const aiDefaults: ClaudeDeps = {}
+
 export const anthropicTransport: Transport = async (p) => {
   const client = new Anthropic({ apiKey: p.apiKey })
   const res = await client.messages.create({
@@ -65,10 +68,10 @@ function prices(env: Env, tier: Tier) {
 }
 
 export async function callClaude(env: Env, req: ClaudeRequest, deps: ClaudeDeps = {}): Promise<{ text: string; costUsd: number }> {
-  const now = (deps.now ?? (() => new Date()))()
+  const now = (deps.now ?? aiDefaults.now ?? (() => new Date()))()
   const month = monthKey(now)
   if ((await monthSpend(env.DB, month)) >= budgetUsd(env)) throw new BudgetExhaustedError('monthly budget reached')
-  const transport = deps.transport ?? anthropicTransport
+  const transport = deps.transport ?? aiDefaults.transport ?? anthropicTransport
   let out: Awaited<ReturnType<Transport>>
   try {
     out = await transport({
