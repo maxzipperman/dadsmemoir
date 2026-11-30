@@ -16,6 +16,7 @@ export default defineConfig({
                 TEST_MIGRATIONS: migrations,
                 ANTHROPIC_API_KEY: 'test-key',
                 OWNER_EMAIL: 'owner@example.com',
+                SIGNIN_PEOPLE: JSON.stringify([{ name: 'Don', email: 'owner@example.com' }, { name: 'Max', email: 'helper@example.com' }]),
                 MODEL_LARGE: 'test-large',
                 MODEL_SMALL: 'test-small',
                 PRICE_LARGE_IN: '3',

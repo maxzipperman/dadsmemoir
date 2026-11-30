@@ -3,6 +3,7 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import type { AppBindings } from '../env'
 import { issueCode, RateLimitedError, verifyCode } from './codes'
 import { createSession, deleteSession, SESSION_TTL_S, validateSession } from './sessions'
+import { signInPeople } from './people'
 
 export const authRoutes = new Hono<AppBindings>()
 
@@ -15,7 +16,14 @@ const emailHtml = (code: string) =>
 <p style="font-size:36px;letter-spacing:6px"><strong>${code}</strong></p>
 <p>Type it into the page that asked for it. It works for 15 minutes.</p></div>`
 
+authRoutes.get('/auth/people', (c) => c.json({ people: signInPeople(c.env).map((p) => p.name) }))
+
 authRoutes.post('/auth/send-code', async (c) => {
+  const body = await c.req.json<{ person?: string }>().catch(() => ({}) as { person?: string })
+  const people = signInPeople(c.env)
+  const wanted = typeof body.person === 'string' ? body.person.trim().toLowerCase() : ''
+  const person = wanted ? people.find((p) => p.name.toLowerCase() === wanted) : people[0]
+  if (!person) return c.json({ error: 'unknown_person' }, 400)
   let code: string
   try {
     code = await issueCode(c.env.DB, new Date(), c.req.header('CF-Connecting-IP') ?? null)
@@ -25,7 +33,7 @@ authRoutes.post('/auth/send-code', async (c) => {
   }
   await c.env.EMAIL.send({
     from: { email: c.env.MAIL_FROM, name: 'Your Book' },
-    to: c.env.OWNER_EMAIL,
+    to: person.email,
     subject: `Your sign-in code: ${code}`,
     text: emailText(code),
     html: emailHtml(code),

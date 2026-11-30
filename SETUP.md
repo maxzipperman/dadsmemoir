@@ -3,7 +3,8 @@
 > **Current status (set up 30 Nov 2026):** live at https://donzipp.com. Cloudflare rebuilds and redeploys
 > automatically on every push to `main` (Workers Builds, trigger "Deploy main"). The D1 database
 > `dads-book` exists with all migrations applied, email sending is enabled for donzipp.com, and the model,
-> price and `OWNER_EMAIL` secrets are set. Still to add: `ANTHROPIC_API_KEY` (Workers → dads-book →
+> price and `OWNER_EMAIL` secrets are set. `SIGNIN_PEOPLE` lists who can sign in (the "Who are you?"
+> dropdown) as JSON: `[{"name":"Don","email":"…"},{"name":"Max","email":"…"}]`. Still to add: `ANTHROPIC_API_KEY` (Workers → dads-book →
 > Settings → Variables and Secrets → Add → Secret). When handing it to Dad, change `OWNER_EMAIL` to his
 > address the same way. The steps below are the from-scratch version.
 

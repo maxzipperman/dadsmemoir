@@ -47,6 +47,31 @@ describe('auth', () => {
     expect(await verifyCode(env.DB, code, new Date())).toBe(false)
   })
 
+  it('lists only names (never email addresses) for the sign-in dropdown', async () => {
+    const res = await call('/api/auth/people')
+    expect(await res.json()).toEqual({ people: ['Don', 'Max'] })
+  })
+
+  it('sends the code to the person chosen in the dropdown', async () => {
+    const mail = fakeEmail()
+    const res = await call('/api/auth/send-code', json({ person: 'Max' }), { EMAIL: mail.binding })
+    expect(res.status).toBe(200)
+    expect(mail.sent[0].to).toBe('helper@example.com')
+  })
+
+  it('refuses a name that is not on the list', async () => {
+    const mail = fakeEmail()
+    const res = await call('/api/auth/send-code', json({ person: 'Stranger' }), { EMAIL: mail.binding })
+    expect(res.status).toBe(400)
+    expect(mail.sent).toHaveLength(0)
+  })
+
+  it('falls back to OWNER_EMAIL when no list is set', async () => {
+    const mail = fakeEmail()
+    await call('/api/auth/send-code', { method: 'POST' }, { EMAIL: mail.binding, SIGNIN_PEOPLE: '' })
+    expect(mail.sent[0].to).toBe('owner@example.com')
+  })
+
   it('protects API routes without a session', async () => {
     const res = await call('/api/articles')
     expect(res.status).toBe(401)
