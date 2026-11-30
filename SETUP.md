@@ -1,129 +1,122 @@
-# Dad's Memoirs - Setup Guide
+# Setting up Dad's Book
 
-## 1. Database Setup
+This is for Max. Dad never needs to see any of this.
 
-Run these SQL commands in your Supabase SQL Editor (Dashboard > SQL Editor):
+The site runs on Cloudflare (a Worker that serves the pages and the API, plus a D1 database) and uses the
+Claude API for the writing helper. Everything below is done once.
 
-### Step 1: Create the schema
-Copy and paste the contents of `supabase/schema.sql` into the SQL Editor and run it.
+## What you need
 
-### Step 2: Seed the prompts
-Copy and paste the contents of `supabase/seed-prompts.sql` into the SQL Editor and run it.
+- The domain **donzipp.com**, already on your Cloudflare account. The site lives at `https://donzipp.com`
+  and sign-in emails come from `book@donzipp.com`.
+- An **Anthropic API key** from <https://console.anthropic.com>. This is separate from your Claude Team plan.
+- Your dad's email address — the one he can open on his laptop.
+- Node.js 22 on your own computer.
 
-## 2. Supabase Configuration
-
-In your Supabase Dashboard:
-
-### Authentication Settings
-1. Go to **Authentication** > **Providers**
-2. Make sure **Email** is enabled
-3. Under Email settings, enable **"Enable email confirmations"** (for magic links)
-
-### URL Configuration
-1. Go to **Authentication** > **URL Configuration**
-2. Set **Site URL** to your deployed URL (e.g., `https://your-app.vercel.app`)
-3. Add **Redirect URLs**:
-   - `http://localhost:3000/auth/callback` (for local dev)
-   - `https://your-app.vercel.app/auth/callback` (for production)
-
-## 3. Ollama Setup (Local AI - Free)
-
-The app uses Ollama for AI features (summarize, polish, simplify prompts). It runs locally on your Mac with no API costs.
-
-### Install Ollama
-```bash
-brew install ollama
-```
-
-### Download the model (one-time, ~2GB)
-```bash
-ollama pull llama3.2:3b
-```
-
-### Start Ollama (run this before using the app)
-```bash
-ollama serve
-```
-
-**Note:** You can also download the Ollama app from https://ollama.ai which runs in the menu bar and auto-starts.
-
-## 4. Running the App Locally
+## 1. Install and check
 
 ```bash
 npm install
-npm run dev
+npm test
 ```
 
-Open http://localhost:3000
+## 2. Create the database
 
-**Important:** Make sure `ollama serve` is running for AI features to work.
+```bash
+npx wrangler login
+npx wrangler d1 create dads-book
+```
 
-## 5. Setting Up for Dad
+Copy the `database_id` it prints into `wrangler.jsonc` (replace the zeros), then load the tables and the
+memoir prompts:
 
-On Dad's MacBook Air:
+```bash
+npx wrangler d1 migrations apply dads-book --remote
+```
 
-1. **Install Ollama:**
-   ```bash
-   brew install ollama
-   ollama pull llama3.2:3b
-   ```
+D1 keeps 30 days of automatic point-in-time history ("Time Travel"), so the database is backed up without
+doing anything. To roll back: `npx wrangler d1 time-travel restore dads-book --timestamp=<when>`.
 
-2. **Clone the repo and install:**
-   ```bash
-   git clone https://github.com/maxzipperman/dadsmemoirs.git
-   cd dadsmemoirs
-   npm install
-   ```
+## 3. Turn on email sending
 
-3. **Create `.env.local`:**
-   ```
-   NEXT_PUBLIC_SUPABASE_URL=https://ipyamuhwlmzcyiwsaink.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key_here
-   ```
+```bash
+npx wrangler email sending enable donzipp.com
+```
 
-4. **Run the app:**
-   ```bash
-   ollama serve &
-   npm run dev
-   ```
+`MAIL_FROM` is already set to `book@donzipp.com` in `wrangler.jsonc`.
 
-5. Open http://localhost:3000 and sign in with email.
+## 4. Store the secrets
 
-## Features Included
+Each command asks you to paste a value. None of these are stored in the code.
 
-### For Don (Writer)
-- Magic link authentication (no passwords)
-- Browse prompts by category (16 categories, 10-15 prompts each)
-- Get random prompts
-- Write custom prompts
-- "Make This Easier" button (AI-powered prompt simplification)
-- Rich text area with autosave (every 10 seconds)
-- Tags for organizing entries
-- Search across all entries (full-text search)
-- "Read Aloud" button (text-to-speech)
-- "Summarize What I Wrote" (AI)
-- "Polish But Keep My Voice" (AI)
-- Export single entry or all entries as .docx
-- Copy entry to clipboard
+```bash
+npx wrangler secret put ANTHROPIC_API_KEY
+npx wrangler secret put OWNER_EMAIL
+npx wrangler secret put MODEL_LARGE
+npx wrangler secret put MODEL_SMALL
+npx wrangler secret put PRICE_LARGE_IN
+npx wrangler secret put PRICE_LARGE_OUT
+npx wrangler secret put PRICE_SMALL_IN
+npx wrangler secret put PRICE_SMALL_OUT
+```
 
-### Design
-- Warm navy/cream color scheme
-- Large, readable fonts (accessibility-focused)
-- Single-column layout
-- Minimal clicks, obvious actions
+- `OWNER_EMAIL` is Dad's email address. Codes are only ever sent there.
+- `MODEL_LARGE` is used for the conversation, stories, write-ups and chapters; `MODEL_SMALL` for quick
+  background jobs (summaries, filing things under topics). Use current model IDs from
+  <https://platform.claude.com/docs/en/about-claude/models/overview>.
+- The four `PRICE_*` values are dollars per million tokens for those two models, from Anthropic's pricing
+  page. The site uses them to keep a running total and stop at the monthly budget.
 
-## Prompt Categories
-- Family History
-- Career
-- Life Lessons
-- Decades (1950s through 2020s)
-- Parents
-- Siblings
-- Philosophy
-- Politics
-- Sports (basketball and football focused)
+## 5. Set the safety nets for cost
 
-## Future Features (v1.1)
-- Family read-only access with separate magic links
-- "Share with family" toggle per entry
-- Mind map visualization of themes/connections
+- The site stops using the AI helper once it has spent `MONTHLY_BUDGET_USD` (set to `20` in
+  `wrangler.jsonc`) in a calendar month. Saving and writing keep working; the helper says it is
+  resting until next month.
+- As a second safety net, set a **monthly spend limit of $20** on the API key's workspace in the
+  Anthropic Console.
+
+To estimate the cost before launch:
+
+```bash
+PRICE_LARGE_IN=… PRICE_LARGE_OUT=… PRICE_SMALL_IN=… PRICE_SMALL_OUT=… node --experimental-strip-types scripts/estimate-cost.ts
+```
+
+Add `--live` (with `ANTHROPIC_API_KEY`, `MODEL_LARGE` and `MODEL_SMALL` set) to send one heavy day of real
+requests (a few cents) and measure actual usage.
+
+## 6. Deploy
+
+```bash
+npm run deploy
+```
+
+This builds the Save to My Book button for `https://donzipp.com` and attaches the site to that address
+automatically (the `routes` entry in `wrangler.jsonc`). If anything else is already using `donzipp.com` in
+Cloudflare (for example a parking page), remove it first.
+
+## 7. Set up Dad's laptop (Mac, Chrome)
+
+1. Open `https://donzipp.com` in Chrome. Click **Email me a code**, open his email, type the code. He
+   stays signed in on that computer for a year, and the year renews whenever he uses it.
+2. Put the site in his Dock: Chrome menu (⋮) → Cast, save, and share → **Install page as app** (or
+   **Create shortcut**, ticking "Open as window").
+3. Show the bookmarks bar (⌘ Shift B), go to **Save an article → Set up the Save button**, and drag the green
+   **Save to My Book** button onto the bar.
+4. Click **Talk** once and choose **Allow** when Chrome asks to use the microphone.
+5. Try it together: save a news article, save a Facebook post (clicking the post's date first opens just
+   that post), and tell one short story.
+
+## 8. Clean up the old setup
+
+- The old Vercel projects connected to this repository (`dadsmemoir`, `donsmemoir`, `dz`) can be
+  disconnected; they still build previews of every push.
+- The old Supabase project is no longer used.
+
+## Day to day
+
+- **He's locked out:** he can always ask for a new code himself on the sign-in page.
+- **Something was deleted by mistake:** Settings → Recently removed → Bring it back.
+- **Spending:** Settings shows "Writing helper this month: $X of $20 used".
+- **Local development:** `npm run db:migrate:local`, then `npm run dev`. Put local secrets in `.dev.vars`
+  (not committed). With the sending binding, local sign-in emails are simulated and the code shows in the
+  terminal.
