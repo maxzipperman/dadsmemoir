@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { apiPost } from '../api'
 import { BOOKMARKLET_HREF } from '../generated/bookmarklet'
@@ -12,6 +12,9 @@ export function SaveArticle() {
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'duplicate' | 'error' | 'bad'>('idle')
   const [articleId, setArticleId] = useState<string | null>(null)
   const clearDraft = useLocalDraft('save-reaction', reaction, setReaction)
+  // React rewrites javascript: links into an error, so the bookmarklet is set on the element directly.
+  const bookmarkletRef = useRef<HTMLAnchorElement>(null)
+  useEffect(() => { bookmarkletRef.current?.setAttribute('href', BOOKMARKLET_HREF) }, [])
 
   async function save() {
     const u = url.trim()
@@ -45,7 +48,8 @@ export function SaveArticle() {
           </ol>
           <p className="mt-4">
             <a
-              href={BOOKMARKLET_HREF}
+              ref={bookmarkletRef}
+              href="#save-to-my-book"
               onClick={(e) => e.preventDefault()}
               className="inline-flex min-h-[64px] items-center rounded-2xl bg-[#2f6b3a] px-6 text-xl text-white"
             >

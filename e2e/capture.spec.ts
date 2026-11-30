@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test'
-import { buildBookmarkletCode } from '../scripts/build-bookmarklet.mjs'
 
 const ORIGIN = 'http://localhost:5173'
 
@@ -19,8 +18,13 @@ test('Save to My Book works from a page with a strict content security policy', 
     }),
   )
 
+  // Take the code from the real button on the Save page, exactly what gets dragged to the bookmarks bar.
+  await page.goto(`${ORIGIN}/save`)
+  const href = await page.locator('a', { hasText: 'Save to My Book' }).getAttribute('href')
+  expect(href).toMatch(/^javascript:\(/)
+  const code = decodeURIComponent(href!.slice('javascript:'.length))
+
   await page.goto('http://news.test/story')
-  const code = await buildBookmarkletCode(ORIGIN)
   const popupPromise = context.waitForEvent('page')
   await page.evaluate(code)
   const popup = await popupPromise
