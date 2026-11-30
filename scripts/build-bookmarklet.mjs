@@ -20,7 +20,7 @@ export async function buildBookmarkletCode(origin) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const origin = (process.env.PUBLIC_ORIGIN || 'http://localhost:5173').replace(/\/+$/, '')
+  const origin = (process.env.PUBLIC_ORIGIN || 'https://donzipp.com').replace(/\/+$/, '')
   const code = await buildBookmarkletCode(origin)
   const href = 'javascript:' + encodeURIComponent(code)
   mkdirSync('src/web/generated', { recursive: true })

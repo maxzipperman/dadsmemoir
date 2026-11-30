@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "dads-book",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "9579003a-63a0-41a6-973e-8f06fcc2eb9a",
       "migrations_dir": "migrations"
     }
   ],
